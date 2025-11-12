@@ -9,7 +9,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-16vcpu-32ram
     container: solanafoundation/anchor:v0.32.1
 
     steps:
