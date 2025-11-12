@@ -18,8 +18,6 @@ jobs:
         run: solana-keygen new --no-bip39-passphrase
       - name: Set solana target cluster to local
         run: solana config set --url localhost
-      - name: Check solana config
-        run: solana config get
       - name: Install yarn dependencies
         run: yarn install
       - name: Build
