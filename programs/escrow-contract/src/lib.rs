@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-declare_id!("GyLDCtRevZCVjprGxyjQFJ4gYS7ZMN6Cd542R9qrDQuv");
+declare_id!("FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS");
 
 #[program]
 pub mod escrow_contract {
