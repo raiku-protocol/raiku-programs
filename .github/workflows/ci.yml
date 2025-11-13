@@ -21,6 +21,6 @@ jobs:
       - name: Install yarn dependencies
         run: yarn install
       - name: Build
-        run: anchor build
+        run: anchor keys sync && anchor build
       - name: Run tests
         run: anchor test

@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-raiku_programs = "GyLDCtRevZCVjprGxyjQFJ4gYS7ZMN6Cd542R9qrDQuv"
+escrow-contract = "FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS"
 
 [registry]
 url = "https://api.apr.dev"
