@@ -1,0 +1,33 @@
+#!/bin/sh
+
+# Function to run a command and check its exit code
+run_command() {
+    command="$1"
+    echo "Running $command..."
+    eval "$command"
+    exit_code=$?
+    if [ $exit_code -ne 0 ]; then
+        echo "Error: $command failed with exit code $exit_code"
+        exit 1
+    fi
+}
+
+echo "Running pre-push checks..."
+
+# Change to the repository root directory
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# Verify Makefile exists
+if [ ! -f "Makefile" ]; then
+    echo "Error: Makefile not found in repository root"
+    exit 1
+fi
+
+# Run each command and check for errors
+run_command "make fmt"
+run_command "make sort-deps"
+run_command "make check-unused-deps"
+run_command "make test"
+
+echo "All checks passed successfully!"
+exit 0
