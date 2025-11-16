@@ -64,7 +64,11 @@ pub struct Deposit<'info> {
     #[account(
         init_if_needed,
         payer = user,
+<<<<<<< HEAD
         space = UserVault::DISCRIMINATOR.len() + UserVault::INIT_SPACE,
+=======
+        space = 8 + UserVault::INIT_SPACE,
+>>>>>>> 6f99c46 (feat: deposit v1)
         seeds = [b"user-vault", user.key().as_ref()],
         bump
     )]
