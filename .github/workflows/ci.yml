@@ -6,7 +6,7 @@ on:
     branches: [main]
 env:
   CARGO_TERM_COLOR: always
-  RAIKU_MINT_KEYPAIR:
+  RAIKU_MINT_KEYPAIR: ${{ secrets.RAIKU_MINT_KEYPAIR }}
 
 jobs:
   build:
