@@ -33,4 +33,5 @@ jobs:
       - name: Run tests
         run: anchor test
       - name: Deploy to private devnet
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: ./scripts/deploy-escrow.sh
