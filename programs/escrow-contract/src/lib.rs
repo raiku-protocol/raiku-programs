@@ -1,4 +1,4 @@
-use anchor_lang::prelude::*;
+use anchor_lang::{prelude::*, Discriminator};
 use anchor_spl::{
     associated_token::AssociatedToken,
     token::{self, Mint, Token, TokenAccount, Transfer},
@@ -64,7 +64,7 @@ pub struct Deposit<'info> {
     #[account(
         init_if_needed,
         payer = user,
-        space = 8 + UserVault::INIT_SPACE,
+        space = UserVault::DISCRIMINATOR.len() + UserVault::INIT_SPACE,
         seeds = [b"user-vault", user.key().as_ref()],
         bump
     )]
