@@ -7,6 +7,9 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RAIKU_MINT_KEYPAIR: ${{ secrets.RAIKU_MINT_KEYPAIR }}
+  RAIKU_ESCROW_CONTRACT_KEYPAIR: ${{ secrets.RAIKU_ESCROW_CONTRACT_KEYPAIR }}
+  RAIKU_ESCROW_CONTRACT_PAYER: ${{ secrets.RAIKU_ESCROW_CONTRACT_PAYER }}
+  RAIKU_DEVNET_RPC_URL: ${{ secrets.RAIKU_DEVNET_RPC_URL }}
 
 jobs:
   build:
@@ -21,7 +24,13 @@ jobs:
         run: solana config set --url localhost
       - name: Install yarn dependencies
         run: yarn install
+      - name: Setup program keypair
+        run: |
+          mkdir -p target/deploy
+          echo "$RAIKU_ESCROW_CONTRACT_KEYPAIR" > target/deploy/escrow_contract-keypair.json
       - name: Build
-        run: anchor keys sync && anchor build
+        run: anchor build
       - name: Run tests
         run: anchor test
+      - name: Deploy to private devnet
+        run: ./scripts/deploy-escrow.sh
