@@ -20,9 +20,9 @@ describe("escrow contract", () => {
   let raikuMint: anchor.web3.PublicKey;
 
   function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
-    const keypairJson = process.env.MARKETPLACE_SERVICE_KEYPAIR;
+    const keypairJson = process.env.RAIKU_MARKETPLACE_SERVICE_KEYPAIR;
     if (!keypairJson) {
-      throw new Error("MARKETPLACE_SERVICE_KEYPAIR environment variable not set");
+      throw new Error("RAIKU_MARKETPLACE_SERVICE_KEYPAIR environment variable not set");
     }
     return anchor.web3.Keypair.fromSecretKey(
       new Uint8Array(JSON.parse(keypairJson))
@@ -39,13 +39,13 @@ describe("escrow contract", () => {
     );
   }
   function loadTreasuryKeypairs(): anchor.web3.Keypair[] {
-    const treasuryKeypairsJson = process.env.TREASURY_KEYPAIRS;
+    const treasuryKeypairsJson = process.env.RAIKU_TREASURY_KEYPAIRS;
     if (!treasuryKeypairsJson) {
-      throw new Error("TREASURY_KEYPAIRS environment variable not set");
+      throw new Error("RAIKU_TREASURY_KEYPAIRS environment variable not set");
     }
     const keypairs = JSON.parse(treasuryKeypairsJson);
     if (!Array.isArray(keypairs) || keypairs.length !== 1) {
-      throw new Error("TREASURY_KEYPAIRS must be an array of 1 keypair array");
+      throw new Error("RAIKU_TREASURY_KEYPAIRS must be an array of 1 keypair array");
     }
     return keypairs.map((kp: number[]) =>
       anchor.web3.Keypair.fromSecretKey(new Uint8Array(kp))
