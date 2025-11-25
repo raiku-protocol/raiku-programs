@@ -22,10 +22,7 @@ pub mod raiku_faucet {
     /// Call once, then mint RAIKU tokens to faucet_token_account to top it up
     pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
         msg!("Faucet initialized");
-        msg!(
-            "Faucet token account: {}",
-            ctx.accounts.faucet_token_account.key()
-        );
+        msg!("Faucet token account: {}", ctx.accounts.faucet_token_account.key());
         Ok(())
     }
 
