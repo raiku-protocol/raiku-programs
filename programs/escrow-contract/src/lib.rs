@@ -1,24 +1,19 @@
-use anchor_lang::{prelude::*, Discriminator};
+use anchor_lang::{prelude::*, Discriminator, system_program};
 use anchor_spl::{
     associated_token::AssociatedToken,
-    token::{self, Mint, Token, TokenAccount, Transfer},
+    // token::{self, Mint, Token, TokenAccount, Transfer},
 };
 
 declare_id!("FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS");
-
-/// The authorized RAIKU token mint address
-/// This is compiled into the program and cannot be changed after deployment.
-/// Update this address before deploying to production.
-pub const RAIKU_MINT: Pubkey =
-    Pubkey::from_str_const("4HRHyxfA44mNwzAkcqpGjcnibLe9HDnaGCcxuh7TL1Xx");
 
 /// The marketplace service authority - only this keypair can call settle_payment
 /// Update this address before deploying to production.
 pub const MARKETPLACE_SERVICE_AUTHORITY: Pubkey =
     Pubkey::from_str_const("7KBjjHSk8c92HHckyVH3Hq4bD5UwgB8t8TkoFSZkchjE");
 
+//TODO Is this a PDA? Do I need to create a new different one.
 /// Treasury token account for receiving settled payments
-/// This is a RAIKU token account. Update this address before deploying to production.
+/// This is a SOL token account. Update this address before deploying to production.
 pub const TREASURY_ACCOUNTS: [Pubkey; 1] = [
     // Corresponds to: BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a
     Pubkey::from_str_const("2B2fgqbosRmRh5Jfee1CcguK748eHpMAATiJvBvT2xDa"),
@@ -30,26 +25,26 @@ pub mod escrow_contract {
 
     /// Deposits RAIKU tokens from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
+        // TODO is it really necessary to check this? If a user wants to waste blockspace depositing zero sol, that's their business.
+        // Putting the check here costs more CUs for every normal user.
         require!(amount > 0, ErrorCode::InvalidAmount);
 
-        // Transfer tokens from user to vault
-        let cpi_accounts = Transfer {
-            from: ctx.accounts.user_token_account.to_account_info(),
-            to: ctx.accounts.vault_token_account.to_account_info(),
-            authority: ctx.accounts.user.to_account_info(),
-        };
+        // Transfer SOL from user to vault
+        let cpi_context = CpiContext::new(
+            ctx.accounts.system_program.to_account_info(), 
+            system_program::Transfer {
+                from: ctx.accounts.user.to_account_info(),
+                to: ctx.accounts.user_vault.to_account_info(),
+            });
+        system_program::transfer(cpi_context, amount)?;
 
-        let cpi_program = ctx.accounts.token_program.to_account_info();
-        let cpi_ctx = CpiContext::new(cpi_program, cpi_accounts);
-
-        token::transfer(cpi_ctx, amount)?;
-
+        // Update the Vault PDA
         let vault = &mut ctx.accounts.user_vault;
         vault.owner = ctx.accounts.user.key();
         vault.deposited_amount =
             vault.deposited_amount.checked_add(amount).ok_or(ErrorCode::Overflow)?;
 
-        msg!("Deposited {} RAIKU tokens to vault", amount);
+        msg!("Deposited {} SOL to vault", amount);
         Ok(())
     }
 
@@ -67,8 +62,12 @@ pub mod escrow_contract {
         require!(amount > 0, ErrorCode::InvalidAmount);
 
         let vault = &mut ctx.accounts.user_vault;
+
+        //TODO we don't need two separate variants here. Either do the checking ourselves then use a simple `-`
+        // or call checked_add and don't manually do the checking.
         require!(vault.deposited_amount >= amount, ErrorCode::InsufficientBalance);
 
+        // Update the Vault PDA
         vault.deposited_amount =
             vault.deposited_amount.checked_sub(amount).ok_or(ErrorCode::Underflow)?;
 
@@ -76,16 +75,13 @@ pub mod escrow_contract {
         let seeds = &[b"user-vault", user_pubkey.as_ref(), &[ctx.bumps.user_vault]];
         let signer_seeds = &[&seeds[..]];
 
-        let cpi_accounts = Transfer {
-            from: ctx.accounts.vault_token_account.to_account_info(),
-            to: ctx.accounts.treasury_token_account.to_account_info(),
-            authority: ctx.accounts.user_vault.to_account_info(),
+        let cpi_accounts = system_program::Transfer {
+            from: ctx.accounts.user_vault.to_account_info(),
+            to: ctx.accounts.treasury_account.to_account_info(),
         };
+        let cpi_context = CpiContext::new_with_signer(ctx.accounts.system_program.to_account_info(), cpi_accounts, signer_seeds);
 
-        let cpi_program = ctx.accounts.token_program.to_account_info();
-        let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
-
-        token::transfer(cpi_ctx, amount)?;
+        system_program::transfer(cpi_context, amount)?;
 
         msg!("Settled payment of {} RAIKU tokens from user {} to treasury", amount, user_pubkey);
         Ok(())
@@ -97,18 +93,6 @@ pub struct Deposit<'info> {
     #[account(mut)]
     pub user: Signer<'info>,
 
-    /// The RAIKU token mint - validated against compile-time constant
-    #[account(address = RAIKU_MINT)]
-    pub raiku_mint: Account<'info, Mint>,
-
-    /// User's RAIKU token account
-    #[account(
-        mut,
-        associated_token::mint = raiku_mint,
-        associated_token::authority = user
-    )]
-    pub user_token_account: Account<'info, TokenAccount>,
-
     /// User's vault PDA - stores deposit state
     #[account(
         init_if_needed,
@@ -119,19 +103,25 @@ pub struct Deposit<'info> {
     )]
     pub user_vault: Account<'info, UserVault>,
 
+    //TODO Confirm understanding.
+    // I think we don't need this because the vault account can directly hold SOL.
     /// Vault's token account - holds the actual tokens
-    #[account(
-        init_if_needed,
-        payer = user,
-        associated_token::mint = raiku_mint,
-        associated_token::authority = user_vault
-    )]
-    pub vault_token_account: Account<'info, TokenAccount>,
+    // #[account(
+    //     init_if_needed,
+    //     payer = user,
+    //     associated_token::mint = raiku_mint,
+    //     associated_token::authority = user_vault
+    // )]
+    // pub vault_token_account: Account<'info, TokenAccount>,
 
-    pub token_program: Program<'info, Token>,
-    // Needed for init_if_needed of vault_token_account
+    // ///
+    // pub token_program: Program<'info, Token>,
+    
+    //TODO do we still need this
+    /// The Raiku token program - Needed for init_if_needed of vault_token_account
     pub associated_token_program: Program<'info, AssociatedToken>,
-    // Needed for init_if_needed calls to create new accounts
+    
+    /// The Solana System Program - Invoked by `init_if_needed` to create new accounts
     pub system_program: Program<'info, System>,
 }
 
@@ -142,10 +132,6 @@ pub struct SettlePayment<'info> {
     #[account(mut)]
     pub marketplace_authority: Signer<'info>,
 
-    /// The RAIKU token mint - validated against compile-time constant
-    #[account(address = RAIKU_MINT)]
-    pub raiku_mint: Account<'info, Mint>,
-
     /// User's vault PDA - must exist and have sufficient balance
     #[account(
         mut,
@@ -155,24 +141,25 @@ pub struct SettlePayment<'info> {
     )]
     pub user_vault: Account<'info, UserVault>,
 
-    /// Vault's token account - source of the transfer
-    #[account(
-        mut,
-        associated_token::mint = raiku_mint,
-        associated_token::authority = user_vault
-    )]
-    pub vault_token_account: Account<'info, TokenAccount>,
+    // /// Vault's token account - source of the transfer
+    // #[account(
+    //     mut,
+    //     associated_token::mint = raiku_mint,
+    //     associated_token::authority = user_vault
+    // )]
+    // pub vault_token_account: Account<'info, TokenAccount>,
 
     /// Treasury token account - destination of the transfer
     /// Validated against TREASURY_ACCOUNTS[0]
     #[account(
         mut,
         address = TREASURY_ACCOUNTS[0],
-        token::mint = raiku_mint
+        // token::mint = raiku_mint
     )]
-    pub treasury_token_account: Account<'info, TokenAccount>,
+    pub treasury_account: AccountInfo<'info>,
 
-    pub token_program: Program<'info, Token>,
+    /// The Solana System Program - Invoked by `init_if_needed` to create new accounts
+    pub system_program: Program<'info, System>,
 }
 
 /// Per-user vault account that tracks deposited tokens
@@ -181,6 +168,9 @@ pub struct SettlePayment<'info> {
 pub struct UserVault {
     /// Owner of this vault
     pub owner: Pubkey,
+    //TODO confirm understanding.
+    // I believe this field is no longer necessary because we are using SOL.
+    // Each account can hold sol and has a `lamports` field already
     /// Total amount deposited
     pub deposited_amount: u64,
 }
@@ -191,6 +181,7 @@ pub enum ErrorCode {
     InvalidAmount,
     #[msg("Arithmetic overflow")]
     Overflow,
+    //TODO I believe this variant can be removed.
     #[msg("Arithmetic underflow")]
     Underflow,
     #[msg("Unauthorized: only marketplace service can call this instruction")]
