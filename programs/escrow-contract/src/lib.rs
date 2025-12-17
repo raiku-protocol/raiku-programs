@@ -1,4 +1,4 @@
-use anchor_lang::{prelude::*, Discriminator, system_program};
+use anchor_lang::{prelude::*, system_program, Discriminator};
 
 declare_id!("FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS");
 
@@ -10,7 +10,7 @@ pub const MARKETPLACE_SERVICE_AUTHORITY: Pubkey =
 /// Treasury token account for receiving settled payments
 /// This is a SOL token account. Update this address before deploying to production.
 pub const TREASURY_ACCOUNTS: [Pubkey; 1] = [
-    //TODO: Joshy has no idea where this came from and whether it needs to be updated now that we are accepting SOL
+    //TODO: Joshy doesn't know where this came from or whether it needs updated toe accepting SOL
     // Corresponds to: BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a
     Pubkey::from_str_const("2B2fgqbosRmRh5Jfee1CcguK748eHpMAATiJvBvT2xDa"),
 ];
@@ -21,17 +21,19 @@ pub mod escrow_contract {
 
     /// Deposits RAIKU tokens from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-        // TODO is it really necessary to check this? If a user wants to waste blockspace depositing zero sol, that's their business.
+        // TODO is it really necessary to check this?
+        // If a user wants to waste blockspace depositing zero sol, that's their business.
         // Putting the check here costs more CUs for every normal user.
         require!(amount > 0, ErrorCode::InvalidAmount);
 
         // Transfer SOL from user to vault
         let cpi_context = CpiContext::new(
-            ctx.accounts.system_program.to_account_info(), 
+            ctx.accounts.system_program.to_account_info(),
             system_program::Transfer {
                 from: ctx.accounts.user.to_account_info(),
                 to: ctx.accounts.user_vault.to_account_info(),
-            });
+            },
+        );
         system_program::transfer(cpi_context, amount)?;
 
         // Update the Vault PDA
@@ -59,8 +61,8 @@ pub mod escrow_contract {
 
         let vault = &mut ctx.accounts.user_vault;
 
-        //TODO we don't need two separate variants here. Either do the checking ourselves then use a simple `-`
-        // or call checked_add and don't manually do the checking.
+        //TODO we don't need two separate variants here. Either do the checking ourselves then use
+        // a simple `-` or call checked_add and don't manually do the checking.
         require!(vault.deposited_amount >= amount, ErrorCode::InsufficientBalance);
 
         // Update the Vault PDA
@@ -75,7 +77,11 @@ pub mod escrow_contract {
             from: ctx.accounts.user_vault.to_account_info(),
             to: ctx.accounts.treasury_account.to_account_info(),
         };
-        let cpi_context = CpiContext::new_with_signer(ctx.accounts.system_program.to_account_info(), cpi_accounts, signer_seeds);
+        let cpi_context = CpiContext::new_with_signer(
+            ctx.accounts.system_program.to_account_info(),
+            cpi_accounts,
+            signer_seeds,
+        );
 
         system_program::transfer(cpi_context, amount)?;
 
@@ -137,7 +143,6 @@ pub struct SettlePayment<'info> {
     //     associated_token::authority = user_vault
     // )]
     // pub vault_token_account: Account<'info, TokenAccount>,
-
     /// Treasury token account - destination of the transfer
     /// Validated against TREASURY_ACCOUNTS[0]
     #[account(
