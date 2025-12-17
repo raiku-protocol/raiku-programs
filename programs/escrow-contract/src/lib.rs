@@ -143,8 +143,10 @@ pub struct SettlePayment<'info> {
     //     associated_token::authority = user_vault
     // )]
     // pub vault_token_account: Account<'info, TokenAccount>,
-    /// Treasury token account - destination of the transfer
+    /// Treasury account - destination of the transfer
     /// Validated against TREASURY_ACCOUNTS[0]
+    /// CHECK: The address is checked against a specific whitelist, and is only used to receive SOL.
+    /// TODO (Is the above check comment correct?)
     #[account(
         mut,
         address = TREASURY_ACCOUNTS[0],
