@@ -1,8 +1,4 @@
 use anchor_lang::{prelude::*, Discriminator, system_program};
-use anchor_spl::{
-    associated_token::AssociatedToken,
-    // token::{self, Mint, Token, TokenAccount, Transfer},
-};
 
 declare_id!("FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS");
 
@@ -11,10 +7,10 @@ declare_id!("FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS");
 pub const MARKETPLACE_SERVICE_AUTHORITY: Pubkey =
     Pubkey::from_str_const("7KBjjHSk8c92HHckyVH3Hq4bD5UwgB8t8TkoFSZkchjE");
 
-//TODO Is this a PDA? Do I need to create a new different one.
 /// Treasury token account for receiving settled payments
 /// This is a SOL token account. Update this address before deploying to production.
 pub const TREASURY_ACCOUNTS: [Pubkey; 1] = [
+    //TODO: Joshy has no idea where this came from and whether it needs to be updated now that we are accepting SOL
     // Corresponds to: BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a
     Pubkey::from_str_const("2B2fgqbosRmRh5Jfee1CcguK748eHpMAATiJvBvT2xDa"),
 ];
@@ -114,13 +110,6 @@ pub struct Deposit<'info> {
     // )]
     // pub vault_token_account: Account<'info, TokenAccount>,
 
-    // ///
-    // pub token_program: Program<'info, Token>,
-    
-    //TODO do we still need this
-    /// The Raiku token program - Needed for init_if_needed of vault_token_account
-    pub associated_token_program: Program<'info, AssociatedToken>,
-    
     /// The Solana System Program - Invoked by `init_if_needed` to create new accounts
     pub system_program: Program<'info, System>,
 }
@@ -154,7 +143,6 @@ pub struct SettlePayment<'info> {
     #[account(
         mut,
         address = TREASURY_ACCOUNTS[0],
-        // token::mint = raiku_mint
     )]
     pub treasury_account: AccountInfo<'info>,
 
