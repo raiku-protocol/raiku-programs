@@ -36,51 +36,53 @@ describe("escrow contract", () => {
     );
   }
 
-  it("Deposits SOL into escrow successfully", async () => {
-    const depositAmount = 500 * LAMPORTS_PER_SOL; // 500 tokens
-    const user = provider.wallet.publicKey;
+  describe("deposit", () => {
+    it("Deposits SOL into escrow successfully", async () => {
+      const depositAmount = 500 * LAMPORTS_PER_SOL; // 500 tokens
+      const user = provider.wallet.publicKey;
 
-    let user_initial_sol_balance = await provider.connection.getBalance(user);
-    assert.isAbove(user_initial_sol_balance, depositAmount);
+      let user_initial_sol_balance = await provider.connection.getBalance(user);
+      assert.isAbove(user_initial_sol_balance, depositAmount);
 
-    // Make the deposit
-    await program.methods.deposit(new anchor.BN(depositAmount)).rpc();
+      // Make the deposit
+      await program.methods.deposit(new anchor.BN(depositAmount)).rpc();
 
-    const [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
-      [Buffer.from("user-vault"), user.toBuffer()],
-      program.programId
-    );
+      const [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
+        [Buffer.from("user-vault"), user.toBuffer()],
+        program.programId
+      );
 
-    const vaultAccount = await program.account.userVault.fetch(userVault);
-    assert.equal(
-      vaultAccount.owner.toString(),
-      user.toString(),
-      "Vault owner should match user"
-    );
+      const vaultAccount = await program.account.userVault.fetch(userVault);
+      assert.equal(
+        vaultAccount.owner.toString(),
+        user.toString(),
+        "Vault owner should match user"
+      );
 
-    // Fetch final balances and calculate rent exemption
-    let user_final_sol_balance = await provider.connection.getBalance(user);
-    let vault_final_sol_balance = await provider.connection.getBalance(userVault);
-    const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
-    const vaultRentExemption = await provider.connection.getMinimumBalanceForRentExemption(vaultAccountInfo.space);
+      // Fetch final balances and calculate rent exemption
+      let user_final_sol_balance = await provider.connection.getBalance(user);
+      let vault_final_sol_balance = await provider.connection.getBalance(userVault);
+      const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
+      const vaultRentExemption = await provider.connection.getMinimumBalanceForRentExemption(vaultAccountInfo.space);
 
-    // Check that the user's balance has decreased and the vault's balance has increased.
+      // Check that the user's balance has decreased and the vault's balance has increased.
 
-    //TODO I'm not sure how to calculate the exact expected final balance because of the gas fees.
-    assert.isBelow(
-      user_final_sol_balance,
-      user_initial_sol_balance - depositAmount - vaultRentExemption,
-      "User token balance should be reduced"
-    );
+      //TODO I'm not sure how to calculate the exact expected final balance because of the gas fees.
+      assert.isBelow(
+        user_final_sol_balance,
+        user_initial_sol_balance - depositAmount - vaultRentExemption,
+        "User token balance should be reduced"
+      );
 
-    assert.equal(
-      vault_final_sol_balance,
-      depositAmount + vaultRentExemption,
-      "Vault token balance should match deposit amount"
-    );
+      assert.equal(
+        vault_final_sol_balance,
+        depositAmount + vaultRentExemption,
+        "Vault token balance should match deposit amount"
+      );
+    });
   });
 
-  // describe("settle_payment", () => {
+  describe("settle_payment", () => {
   //   let user: anchor.web3.PublicKey;
   //   let userVault: anchor.web3.PublicKey;
   //   let vaultTokenAccount: anchor.web3.PublicKey;
@@ -288,5 +290,5 @@ describe("escrow contract", () => {
   //       );
   //     }
   //   });
-  // });
+  });
 });
