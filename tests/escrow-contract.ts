@@ -58,32 +58,24 @@ describe("escrow contract", () => {
       "Vault owner should match user"
     );
 
-    // Check that the user's balance has decreased and the vault's balance has increased.
+    // Fetch final balances and calculate rent exemption
     let user_final_sol_balance = await provider.connection.getBalance(user);
     let vault_final_sol_balance = await provider.connection.getBalance(userVault);
+    const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
+    const vaultRentExemption = await provider.connection.getMinimumBalanceForRentExemption(vaultAccountInfo.space);
 
-    //TODO They are not exactly equal because of gas fees. But they should be close.
-    // This test doesn't ensure that they are close. Is there a way to estimate gas fees?
+    // Check that the user's balance has decreased and the vault's balance has increased.
+
+    //TODO I'm not sure how to calculate the exact expected final balance because of the gas fees.
     assert.isBelow(
       user_final_sol_balance,
-      user_initial_sol_balance - depositAmount,
+      user_initial_sol_balance - depositAmount - vaultRentExemption,
       "User token balance should be reduced"
     );
 
-    //TODO I thought this one would be exactly equal, but I found that the vault has _extra_ sol.
-    // Is this because of the minimum balance for the storage? I think so because it decreased when I removed the deposited_amount field.
-    // What is the proper way to test this?
-    // 1) escrow contract
-    //  Deposits SOL into escrow successfully:
-
-    // Vault token balance should match deposit amount
-    // + expected - actual
-
-    // -500001224960
-    // +500000000000
     assert.equal(
       vault_final_sol_balance,
-      depositAmount,
+      depositAmount + vaultRentExemption,
       "Vault token balance should match deposit amount"
     );
   });
