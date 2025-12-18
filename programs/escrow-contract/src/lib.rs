@@ -61,13 +61,8 @@ pub mod escrow_contract {
 
         let vault = &mut ctx.accounts.user_vault;
 
-        //TODO we don't need two separate variants here. Either do the checking ourselves then use
-        // a simple `-` or call checked_add and don't manually do the checking.
-        require!(vault.deposited_amount >= amount, ErrorCode::InsufficientBalance);
-
-        // Update the Vault PDA
         vault.deposited_amount =
-            vault.deposited_amount.checked_sub(amount).ok_or(ErrorCode::Underflow)?;
+            vault.deposited_amount.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
 
         // Transfer tokens from vault to treasury using PDA signer
         let seeds = &[b"user-vault", user_pubkey.as_ref(), &[ctx.bumps.user_vault]];
@@ -176,9 +171,6 @@ pub enum ErrorCode {
     InvalidAmount,
     #[msg("Arithmetic overflow")]
     Overflow,
-    //TODO I believe this variant can be removed.
-    #[msg("Arithmetic underflow")]
-    Underflow,
     #[msg("Unauthorized: only marketplace service can call this instruction")]
     UnauthorizedMarketplace,
     #[msg("Insufficient balance in vault")]
