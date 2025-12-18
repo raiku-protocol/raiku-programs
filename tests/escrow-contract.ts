@@ -1,15 +1,8 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { EscrowContract } from "../target/types/escrow_contract";
-// import {
-//   createMint,
-//   createAccount,
-//   mintTo,
-//   getAccount,
-//   getOrCreateAssociatedTokenAccount,
-// } from "@solana/spl-token";
 import { assert } from "chai";
-// import { address } from '@solana/web3.js';
+import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 
 
 
@@ -19,10 +12,7 @@ describe("escrow contract", () => {
   const program = anchor.workspace.escrowContract as Program<EscrowContract>;
   const provider = anchor.AnchorProvider.env();
 
-  // Shared state - mint is created once for all tests
-  // let raikuMint: anchor.web3.PublicKey;
-
-  function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
+ function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
     const keypairJson = process.env.RAIKU_MARKETPLACE_SERVICE_KEYPAIR;
     if (!keypairJson) {
       throw new Error("RAIKU_MARKETPLACE_SERVICE_KEYPAIR environment variable not set");
@@ -32,15 +22,6 @@ describe("escrow contract", () => {
     );
   }
 
-  // function loadRaikuMintKeypair(): anchor.web3.Keypair {
-  //   const keypairJson = process.env.RAIKU_MINT_KEYPAIR;
-  //   if (!keypairJson) {
-  //     throw new Error("RAIKU_MINT_KEYPAIR environment variable not set");
-  //   }
-  //   return anchor.web3.Keypair.fromSecretKey(
-  //     new Uint8Array(JSON.parse(keypairJson))
-  //   );
-  // }
   function loadTreasuryKeypairs(): anchor.web3.Keypair[] {
     const treasuryKeypairsJson = process.env.RAIKU_TREASURY_KEYPAIRS;
     if (!treasuryKeypairsJson) {
@@ -55,62 +36,20 @@ describe("escrow contract", () => {
     );
   }
 
-  // Create mint once for all tests
-  // before(async () => {
-  //   const mintKeypair = loadRaikuMintKeypair();
-
-  //   console.log("Creating RAIKU mint for all tests...");
-  //   raikuMint = await createMint(
-  //     provider.connection,
-  //     provider.wallet.payer,
-  //     provider.wallet.publicKey,
-  //     null,
-  //     9, // 9 decimals
-  //     mintKeypair
-  //   );
-  //   console.log("RAIKU Mint:", raikuMint.toString());
-  // });
-
   it("Deposits SOL into escrow successfully", async () => {
+    const depositAmount = 500 * LAMPORTS_PER_SOL; // 500 tokens
     const user = provider.wallet.publicKey;
 
-    //TODO instead of minting RAIKU tokens, we need to give the user some SOL.
-    // Or do they already have some?
-    // const userTokenAccountInfo = await getOrCreateAssociatedTokenAccount(
-    //   provider.connection,
-    //   provider.wallet.payer,
-    //   raikuMint,
-    //   user
-    // );
-    // const userTokenAccount = userTokenAccountInfo.address;
-
-    // const mintAmount = 1000 * 10 ** 9; // 1000 tokens with 9 decimals
-    // await mintTo(
-    //   provider.connection,
-    //   provider.wallet.payer,
-    //   raikuMint,
-    //   userTokenAccount,
-    //   provider.wallet.publicKey,
-    //   mintAmount
-    // );
-
     let user_initial_sol_balance = await provider.connection.getBalance(user);
+    assert.isAbove(user_initial_sol_balance, depositAmount);
 
-    console.log(`User's initial balance is ${user_initial_sol_balance}`);
-    assert.isAbove(user_initial_sol_balance, 500);
-
-    const depositAmount = new anchor.BN(500 * 10 ** 9); // 500 tokens
-    await program.methods.deposit(depositAmount).rpc();
+    // Make the deposit
+    await program.methods.deposit(new anchor.BN(depositAmount)).rpc();
 
     const [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
       [Buffer.from("user-vault"), user.toBuffer()],
       program.programId
     );
-
-    // const vaultTokenAccount = anchor.utils.token.associatedAddress({
-    //   mint: raikuMint,
-    //   owner: userVault,
-    // });
 
     const vaultAccount = await program.account.userVault.fetch(userVault);
     assert.equal(
@@ -124,26 +63,33 @@ describe("escrow contract", () => {
       "Deposited amount should match"
     );
 
-    // const userTokenAccountVerify = await getAccount(
-    //   provider.connection,
-    //   userTokenAccount
-    // );
-    // const vaultTokenAccountInfo = await getAccount(
-    //   provider.connection,
-    //   vaultTokenAccount
-    // );
+    // Check that the user's balance has decreased and the vault's balance has increased.
+    let user_final_sol_balance = await provider.connection.getBalance(user);
+    let vault_final_sol_balance = await provider.connection.getBalance(userVault);
 
-    // TODO Assert that the user's balance has decreased accordingly.
-    // assert.equal(
-    //   userTokenAccountVerify.amount.toString(),
-    //   (mintAmount - depositAmount.toNumber()).toString(),
-    //   "User token balance should be reduced"
-    // );
-    // assert.equal(
-    //   vaultTokenAccountInfo.amount.toString(),
-    //   depositAmount.toString(),
-    //   "Vault token balance should match deposit amount"
-    // );
+    //TODO They are not exactly equal because of gas fees. But they should be close.
+    // This test doesn't ensure that they are close. Is there a way to estimate gas fees?
+    assert.isBelow(
+      user_final_sol_balance,
+      user_initial_sol_balance - depositAmount,
+      "User token balance should be reduced"
+    );
+
+    //TODO I thought this one would be exactly equal, but I found that the vault has _extra_ sol.
+    // Is this because of the minimum balance for the storage? What is the proper way to test this?
+    // 1) escrow contract
+    //  Deposits SOL into escrow successfully:
+
+    // Vault token balance should match deposit amount
+    // + expected - actual
+
+    // -500001224960
+    // +500000000000
+    assert.equal(
+      vault_final_sol_balance,
+      depositAmount,
+      "Vault token balance should match deposit amount"
+    );
   });
 
   // describe("settle_payment", () => {
