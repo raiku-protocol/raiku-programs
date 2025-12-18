@@ -57,11 +57,6 @@ describe("escrow contract", () => {
       user.toString(),
       "Vault owner should match user"
     );
-    assert.equal(
-      vaultAccount.depositedAmount.toString(),
-      depositAmount.toString(),
-      "Deposited amount should match"
-    );
 
     // Check that the user's balance has decreased and the vault's balance has increased.
     let user_final_sol_balance = await provider.connection.getBalance(user);
@@ -76,7 +71,8 @@ describe("escrow contract", () => {
     );
 
     //TODO I thought this one would be exactly equal, but I found that the vault has _extra_ sol.
-    // Is this because of the minimum balance for the storage? What is the proper way to test this?
+    // Is this because of the minimum balance for the storage? I think so because it decreased when I removed the deposited_amount field.
+    // What is the proper way to test this?
     // 1) escrow contract
     //  Deposits SOL into escrow successfully:
 

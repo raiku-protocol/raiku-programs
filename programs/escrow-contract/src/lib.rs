@@ -37,10 +37,11 @@ pub mod escrow_contract {
         system_program::transfer(cpi_context, amount)?;
 
         // Update the Vault PDA
+        // TODO is it necessary to have any storage in the PDA at all?
+        // We can already tell whether the user is the correct owner based on the seed.
+        // Only reason I can see to keep it is to have a backwards mapping from PDAs to owners.
         let vault = &mut ctx.accounts.user_vault;
         vault.owner = ctx.accounts.user.key();
-        vault.deposited_amount =
-            vault.deposited_amount.checked_add(amount).ok_or(ErrorCode::Overflow)?;
 
         msg!("Deposited {} SOL to vault", amount);
         Ok(())
@@ -58,11 +59,6 @@ pub mod escrow_contract {
             ErrorCode::UnauthorizedMarketplace
         );
         require!(amount > 0, ErrorCode::InvalidAmount);
-
-        let vault = &mut ctx.accounts.user_vault;
-
-        vault.deposited_amount =
-            vault.deposited_amount.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
 
         // Transfer tokens from vault to treasury using PDA signer
         let seeds = &[b"user-vault", user_pubkey.as_ref(), &[ctx.bumps.user_vault]];
@@ -140,11 +136,6 @@ pub struct SettlePayment<'info> {
 pub struct UserVault {
     /// Owner of this vault
     pub owner: Pubkey,
-    //TODO confirm understanding.
-    // I believe this field is no longer necessary because we are using SOL.
-    // Each account can hold sol and has a `lamports` field already
-    /// Total amount deposited
-    pub deposited_amount: u64,
 }
 
 #[error_code]
