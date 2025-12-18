@@ -30,7 +30,6 @@ pub mod escrow_contract {
 
     /// Deposits RAIKU tokens from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-        require!(amount > 0, ErrorCode::InvalidAmount);
 
         // Transfer tokens from user to vault
         let cpi_accounts = Transfer {
