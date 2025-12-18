@@ -9,6 +9,9 @@ import { EscrowContract } from "../target/types/escrow_contract";
 //   getOrCreateAssociatedTokenAccount,
 // } from "@solana/spl-token";
 import { assert } from "chai";
+// import { address } from '@solana/web3.js';
+
+
 
 describe("escrow contract", () => {
   anchor.setProvider(anchor.AnchorProvider.env());
@@ -90,6 +93,11 @@ describe("escrow contract", () => {
     //   provider.wallet.publicKey,
     //   mintAmount
     // );
+
+    let user_initial_sol_balance = await provider.connection.getBalance(user);
+
+    console.log(`User's initial balance is ${user_initial_sol_balance}`);
+    assert.isAbove(user_initial_sol_balance, 500);
 
     const depositAmount = new anchor.BN(500 * 10 ** 9); // 500 tokens
     await program.methods.deposit(depositAmount).rpc();
