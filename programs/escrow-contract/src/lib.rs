@@ -100,17 +100,6 @@ pub struct Deposit<'info> {
     )]
     pub user_vault: Account<'info, UserVault>,
 
-    //TODO Confirm understanding.
-    // I think we don't need this because the vault account can directly hold SOL.
-    /// Vault's token account - holds the actual tokens
-    // #[account(
-    //     init_if_needed,
-    //     payer = user,
-    //     associated_token::mint = raiku_mint,
-    //     associated_token::authority = user_vault
-    // )]
-    // pub vault_token_account: Account<'info, TokenAccount>,
-
     /// The Solana System Program - Invoked by `init_if_needed` to create new accounts
     pub system_program: Program<'info, System>,
 }
@@ -131,13 +120,6 @@ pub struct SettlePayment<'info> {
     )]
     pub user_vault: Account<'info, UserVault>,
 
-    // /// Vault's token account - source of the transfer
-    // #[account(
-    //     mut,
-    //     associated_token::mint = raiku_mint,
-    //     associated_token::authority = user_vault
-    // )]
-    // pub vault_token_account: Account<'info, TokenAccount>,
     /// Treasury account - destination of the transfer
     /// Validated against TREASURY_ACCOUNTS[0]
     /// CHECK: The address is checked against a specific whitelist, and is only used to receive SOL.
