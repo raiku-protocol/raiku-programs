@@ -21,9 +21,6 @@ pub mod escrow_contract {
 
     /// Deposits RAIKU tokens from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-        // TODO is it really necessary to check this?
-        // If a user wants to waste blockspace depositing zero sol, that's their business.
-        // Putting the check here costs more CUs for every normal user.
         require!(amount > 0, ErrorCode::InvalidAmount);
 
         // Transfer SOL from user to vault
