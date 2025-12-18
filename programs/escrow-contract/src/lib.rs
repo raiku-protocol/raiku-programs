@@ -67,10 +67,8 @@ pub mod escrow_contract {
         require!(amount > 0, ErrorCode::InvalidAmount);
 
         let vault = &mut ctx.accounts.user_vault;
-        require!(vault.deposited_amount >= amount, ErrorCode::InsufficientBalance);
-
         vault.deposited_amount =
-            vault.deposited_amount.checked_sub(amount).ok_or(ErrorCode::Underflow)?;
+            vault.deposited_amount.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
 
         // Transfer tokens from vault to treasury using PDA signer
         let seeds = &[b"user-vault", user_pubkey.as_ref(), &[ctx.bumps.user_vault]];
@@ -191,8 +189,6 @@ pub enum ErrorCode {
     InvalidAmount,
     #[msg("Arithmetic overflow")]
     Overflow,
-    #[msg("Arithmetic underflow")]
-    Underflow,
     #[msg("Unauthorized: only marketplace service can call this instruction")]
     UnauthorizedMarketplace,
     #[msg("Insufficient balance in vault")]
