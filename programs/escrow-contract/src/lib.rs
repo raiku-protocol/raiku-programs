@@ -57,21 +57,18 @@ pub mod escrow_contract {
         );
         require!(amount > 0, ErrorCode::InvalidAmount);
 
-        // Transfer tokens from vault to treasury using PDA signer
-        let seeds = &[b"user-vault", user_pubkey.as_ref(), &[ctx.bumps.user_vault]];
-        let signer_seeds = &[&seeds[..]];
+        // Transfer tokens from vault to treasury using PDA signer.
+        // We can't make a transfer by calling the system program, because the PDA
+        // is owned by this escrow program. So instead we mutate the `lamports` fields.
+        // https://stackoverflow.com/a/73609513 I haven't seen anything more idiomatic
+        let vault_account_info = ctx.accounts.user_vault.to_account_info();
+        let treasury_account_info = ctx.accounts.treasury_account.to_account_info();
 
-        let cpi_accounts = system_program::Transfer {
-            from: ctx.accounts.user_vault.to_account_info(),
-            to: ctx.accounts.treasury_account.to_account_info(),
-        };
-        let cpi_context = CpiContext::new_with_signer(
-            ctx.accounts.system_program.to_account_info(),
-            cpi_accounts,
-            signer_seeds,
-        );
+        let vault_lamports_initial = vault_account_info.lamports();
+        let treasury_lamports_initial = treasury_account_info.lamports();
 
-        system_program::transfer(cpi_context, amount)?;
+        **vault_account_info.lamports.borrow_mut() = vault_lamports_initial.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
+        **treasury_account_info.lamports.borrow_mut() = treasury_lamports_initial.checked_add(amount).ok_or(ErrorCode::Overflow)?;
 
         msg!("Settled payment of {} RAIKU tokens from user {} to treasury", amount, user_pubkey);
         Ok(())

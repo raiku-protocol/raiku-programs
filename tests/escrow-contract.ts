@@ -169,10 +169,14 @@ describe("escrow contract", () => {
         .settlePayment(user, new anchor.BN(settleAmount))
         .accounts({
           marketplaceAuthority: marketplaceServiceKeypair.publicKey,
+          // TODO, I thought I should have to specify the userVault here. After all it is being modified.
+          // userVault: userVault,
           treasuryAccount: treasuryAccounts[0],
         })
         .signers([marketplaceServiceKeypair])
         .rpc();
+      
+      console.log("finished executing the call");
 
       // Record the final balances
       const vaultFinalSol = await provider.connection.getBalance(userVault);
@@ -196,7 +200,7 @@ describe("escrow contract", () => {
 
       assert.equal(
         treasuryFinalSol,
-        treasuryInitialSol - settleAmount,
+        treasuryInitialSol + settleAmount,
         "Treasury token balance should increase"
       );
     });
