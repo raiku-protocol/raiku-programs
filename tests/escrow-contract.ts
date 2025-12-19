@@ -2,7 +2,8 @@ import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
-import { LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { LAMPORTS_PER_SOL } from "@solana/web3.js";
+// import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 
 
 
@@ -38,7 +39,7 @@ describe("escrow contract", () => {
 
   describe("deposit", () => {
     it("Deposits SOL into escrow successfully", async () => {
-      const depositAmount = 500 * LAMPORTS_PER_SOL; // 500 tokens
+      const depositAmount = 500 * anchor.web3.LAMPORTS_PER_SOL; // 500 tokens
       const user = provider.wallet.publicKey;
 
       let user_initial_sol_balance = await provider.connection.getBalance(user);
@@ -83,136 +84,122 @@ describe("escrow contract", () => {
   });
 
   describe("settle_payment", () => {
-  //   let user: anchor.web3.PublicKey;
-  //   let userVault: anchor.web3.PublicKey;
-  //   let vaultTokenAccount: anchor.web3.PublicKey;
-  //   let treasuryAccounts: anchor.web3.PublicKey[];
-  //   let marketplaceServiceKeypair: anchor.web3.Keypair;
+    let user: anchor.web3.PublicKey;
+    let userVault: anchor.web3.PublicKey;
+    let treasuryAccounts: anchor.web3.PublicKey[];
+    let marketplaceServiceKeypair: anchor.web3.Keypair;
 
-  //   before(async () => {
-  //     marketplaceServiceKeypair = loadMarketplaceServiceKeypair();
-  //     const treasuryKeypairs = loadTreasuryKeypairs();
+    before(async () => {
+      marketplaceServiceKeypair = loadMarketplaceServiceKeypair();
+      treasuryAccounts = loadTreasuryKeypairs().map((kp) => kp.publicKey);
 
-  //     // Airdrop SOL to marketplace service for transaction fees
-  //     const airdropSig = await provider.connection.requestAirdrop(
-  //       marketplaceServiceKeypair.publicKey,
-  //       2 * anchor.web3.LAMPORTS_PER_SOL
-  //     );
-  //     await provider.connection.confirmTransaction(airdropSig);
+      // Airdrop SOL to marketplace service for transaction fees
+      const airdropSig = await provider.connection.requestAirdrop(
+        marketplaceServiceKeypair.publicKey,
+        2 * LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropSig);
 
-  //     // Create treasury token accounts and airdrop SOL to treasury owners
-  //     treasuryAccounts = [];
-  //     for (let i = 0; i < treasuryKeypairs.length; i++) {
-  //       const treasuryKeypair = treasuryKeypairs[i];
+      // TODO determine whether this airdrop is still necessary. For now I'm keeping it to be sure the accounts exist.
+      // Create treasury accounts and airdrop SOL to treasury owners
+      for (const treasuryAccount of treasuryAccounts) {
 
-  //       // Airdrop SOL to treasury owner for rent exemption
-  //       const treasuryAirdropSig = await provider.connection.requestAirdrop(
-  //         treasuryKeypair.publicKey,
-  //         anchor.web3.LAMPORTS_PER_SOL
-  //       );
-  //       await provider.connection.confirmTransaction(treasuryAirdropSig);
+        // Airdrop SOL to treasury owner for rent exemption
+        const treasuryAirdropSig = await provider.connection.requestAirdrop(
+          treasuryAccount,
+          LAMPORTS_PER_SOL
+        );
+        await provider.connection.confirmTransaction(treasuryAirdropSig);
 
-  //       // Create token account for this treasury
-  //       const treasuryTokenAccount = await createAccount(
-  //         provider.connection,
-  //         provider.wallet.payer,
-  //         raikuMint,
-  //         treasuryKeypair.publicKey
-  //       );
+        // Create token account for this treasury
+        // const treasuryTokenAccount = await createAccount(
+        //   provider.connection,
+        //   provider.wallet.payer,
+        //   raikuMint,
+        //   treasuryKeypair.publicKey
+        // );
 
-  //       treasuryAccounts.push(treasuryTokenAccount);
-  //     }
+        // treasuryAccounts.push(treasuryTokenAccount);
+      }
 
-  //     user = provider.wallet.publicKey;
-  //     const userTokenAccountInfo = await getOrCreateAssociatedTokenAccount(
-  //       provider.connection,
-  //       provider.wallet.payer,
-  //       raikuMint,
-  //       user
-  //     );
-  //     const userTokenAccount = userTokenAccountInfo.address;
+      user = provider.wallet.publicKey;
+      // const userTokenAccountInfo = await getOrCreateAssociatedTokenAccount(
+      //   provider.connection,
+      //   provider.wallet.payer,
+      //   raikuMint,
+      //   user
+      // );
+      // const userTokenAccount = userTokenAccountInfo.address;
 
-  //     const mintAmount = 10000 * 10 ** 9;
-  //     await mintTo(
-  //       provider.connection,
-  //       provider.wallet.payer,
-  //       raikuMint,
-  //       userTokenAccount,
-  //       provider.wallet.publicKey,
-  //       mintAmount
-  //     );
+      // const mintAmount = 10000 * 10 ** 9;
+      // await mintTo(
+      //   provider.connection,
+      //   provider.wallet.payer,
+      //   raikuMint,
+      //   userTokenAccount,
+      //   provider.wallet.publicKey,
+      //   mintAmount
+      // );
 
-  //     // Deposit to vault
-  //     const depositAmount = new anchor.BN(5000 * 10 ** 9);
-  //     await program.methods.deposit(depositAmount).rpc();
+      // Deposit to vault
+      const depositAmount = new anchor.BN(5000 * 10 ** 9);
+      await program.methods.deposit(depositAmount).rpc();
 
-  //     // Derive PDAs
-  //     [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
-  //       [Buffer.from("user-vault"), user.toBuffer()],
-  //       program.programId
-  //     );
+      // Derive userVault PDA
+      [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
+        [Buffer.from("user-vault"), user.toBuffer()],
+        program.programId
+      );
 
-  //     vaultTokenAccount = anchor.utils.token.associatedAddress({
-  //       mint: raikuMint,
-  //       owner: userVault,
-  //     });
-  //   });
+      // vaultTokenAccount = anchor.utils.token.associatedAddress({
+      //   mint: raikuMint,
+      //   owner: userVault,
+      // });
+    });
 
-  //   it("Successfully settles payment to treasury", async () => {
-  //     const settleAmount = new anchor.BN(1000 * 10 ** 9);
+    it("Successfully settles payment to treasury", async () => {
+      const settleAmount = 1_000 * LAMPORTS_PER_SOL;
 
-  //     const vaultBefore = await program.account.userVault.fetch(userVault);
-  //     const vaultTokenBefore = await getAccount(
-  //       provider.connection,
-  //       vaultTokenAccount
-  //     );
-  //     const treasuryTokenBefore = await getAccount(
-  //       provider.connection,
-  //       treasuryAccounts[0]
-  //     );
+      // Record the initial balances
+      const vaultInitialSol = await provider.connection.getBalance(userVault);
+      const treasuryInitialSol = await provider.connection.getBalance(treasuryAccounts[0]);
 
-  //     await program.methods
-  //       .settlePayment(user, settleAmount)
-  //       .accounts({
-  //         marketplaceAuthority: marketplaceServiceKeypair.publicKey,
-  //         treasuryTokenAccount: treasuryAccounts[0],
-  //       })
-  //       .signers([marketplaceServiceKeypair])
-  //       .rpc();
+      // Execute the settle_payment instruction
+      await program.methods
+        .settlePayment(user, new anchor.BN(settleAmount))
+        .accounts({
+          marketplaceAuthority: marketplaceServiceKeypair.publicKey,
+          treasuryAccount: treasuryAccounts[0],
+        })
+        .signers([marketplaceServiceKeypair])
+        .rpc();
 
-  //     const vaultAfter = await program.account.userVault.fetch(userVault);
-  //     assert.equal(
-  //       vaultAfter.depositedAmount.toString(),
-  //       vaultBefore.depositedAmount.sub(settleAmount).toString(),
-  //       "Vault deposited_amount should be reduced"
-  //     );
+      // Record the final balances
+      const vaultFinalSol = await provider.connection.getBalance(userVault);
+      const treasuryFinalSol = await provider.connection.getBalance(treasuryAccounts[0]);
 
-  //     const vaultTokenAfter = await getAccount(
-  //       provider.connection,
-  //       vaultTokenAccount
-  //     );
-  //     const treasuryTokenAfter = await getAccount(
-  //       provider.connection,
-  //       treasuryAccounts[0]
-  //     );
+      // Assertions
+      assert.equal(
+        vaultFinalSol,
+        vaultInitialSol - settleAmount,
+        "Vault deposited_amount should be reduced"
+      );
 
-  //     assert.equal(
-  //       vaultTokenAfter.amount.toString(),
-  //       (
-  //         BigInt(vaultTokenBefore.amount.toString()) -
-  //         BigInt(settleAmount.toString())
-  //       ).toString(),
-  //       "Vault token balance should be reduced"
-  //     );
-  //     assert.equal(
-  //       treasuryTokenAfter.amount.toString(),
-  //       (
-  //         BigInt(treasuryTokenBefore.amount.toString()) +
-  //         BigInt(settleAmount.toString())
-  //       ).toString(),
-  //       "Treasury token balance should increase"
-  //     );
-  //   });
+      // const vaultTokenAfter = await getAccount(
+      //   provider.connection,
+      //   vaultTokenAccount
+      // );
+      // const treasuryTokenAfter = await getAccount(
+      //   provider.connection,
+      //   treasuryAccounts[0]
+      // );
+
+      assert.equal(
+        treasuryFinalSol,
+        treasuryInitialSol - settleAmount,
+        "Treasury token balance should increase"
+      );
+    });
 
   //   it("Fails when called by unauthorized account", async () => {
   //     const unauthorizedKeypair = anchor.web3.Keypair.generate();
