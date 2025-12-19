@@ -7,7 +7,6 @@ skip-lint = false
 
 [programs.localnet]
 escrow-contract = "FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS"
-raiku-faucet = "9grwDX9kJMcjYmKxRgHGWUkHeQ6JAf2A3oBb8waNUSwZ"
 
 [registry]
 url = "https://api.apr.dev"

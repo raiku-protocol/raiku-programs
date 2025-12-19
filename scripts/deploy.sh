@@ -3,7 +3,6 @@ set -e
 
 # Usage: ./scripts/deploy.sh <program-name>
 # Example: ./scripts/deploy.sh escrow-contract
-# Example: ./scripts/deploy.sh raiku-faucet
 
 if [ -z "$1" ]; then
   echo "Usage: $0 <program-name>"
