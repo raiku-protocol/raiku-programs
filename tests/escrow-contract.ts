@@ -61,8 +61,8 @@ describe("escrow contract", () => {
       );
 
       // Fetch final balances and calculate rent exemption
-      let user_final_sol_balance = await provider.connection.getBalance(user);
-      let vault_final_sol_balance = await provider.connection.getBalance(
+      const user_final_sol_balance = await provider.connection.getBalance(user);
+      const vault_final_sol_balance = await provider.connection.getBalance(
         userVault
       );
       const vaultAccountInfo = await provider.connection.getAccountInfo(
@@ -72,13 +72,12 @@ describe("escrow contract", () => {
         await provider.connection.getMinimumBalanceForRentExemption(
           vaultAccountInfo.space
         );
+      const fee = 5000; // determined from running it once
 
       // Check that the user's balance has decreased and the vault's balance has increased.
-
-      //TODO I'm not sure how to calculate the exact expected final balance because of the gas fees.
-      assert.isBelow(
+      assert.equal(
         user_final_sol_balance,
-        user_initial_sol_balance - depositAmount - vaultRentExemption,
+        user_initial_sol_balance - depositAmount - vaultRentExemption - fee,
         "User token balance should be reduced"
       );
 
