@@ -120,8 +120,6 @@ describe("escrow contract", () => {
         .settlePayment(user, new anchor.BN(settleAmount))
         .accounts({
           marketplaceAuthority: marketplaceServiceKeypair.publicKey,
-          // TODO, I thought I should have to specify the userVault here. After all it is being modified.
-          // userVault: userVault,
           treasuryAccount: treasuryAccounts[0],
         })
         .signers([marketplaceServiceKeypair])
