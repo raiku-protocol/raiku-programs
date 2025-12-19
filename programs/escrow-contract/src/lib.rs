@@ -1,28 +1,21 @@
-use anchor_lang::{prelude::*, Discriminator};
-use anchor_spl::{
-    associated_token::{AssociatedToken, spl_associated_token_account::solana_program::native_token::LAMPORTS_PER_SOL},
-    token::{self, Mint, Token, TokenAccount, Transfer},
-};
+use anchor_lang::{prelude::*, system_program, Discriminator};
 
 declare_id!("FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS");
-
-/// The authorized RAIKU token mint address
-/// This is compiled into the program and cannot be changed after deployment.
-/// Update this address before deploying to production.
-pub const RAIKU_MINT: Pubkey =
-    Pubkey::from_str_const("4HRHyxfA44mNwzAkcqpGjcnibLe9HDnaGCcxuh7TL1Xx");
 
 /// The marketplace service authority - only this keypair can call settle_payment
 /// Update this address before deploying to production.
 pub const MARKETPLACE_SERVICE_AUTHORITY: Pubkey =
     Pubkey::from_str_const("7KBjjHSk8c92HHckyVH3Hq4bD5UwgB8t8TkoFSZkchjE");
 
-/// Treasury token account for receiving settled payments
-/// This is a RAIKU token account. Update this address before deploying to production.
+/// Treasury token account for receiving settled payments.
+/// Update this address before deploying to production.
 pub const TREASURY_ACCOUNTS: [Pubkey; 1] = [
-    // Corresponds to: BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a
-    Pubkey::from_str_const("2B2fgqbosRmRh5Jfee1CcguK748eHpMAATiJvBvT2xDa"),
+    Pubkey::from_str_const("BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a"),
 ];
+
+/// The number of lamports in a single SOL.
+/// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
+pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
 
 /// The minimum amount of SOL that can be deposited.
 /// Currently the minimum is 1/100 of a SOL.
@@ -32,28 +25,25 @@ pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
 pub mod escrow_contract {
     use super::*;
 
-    /// Deposits RAIKU tokens from user to their vault PDA
+    /// Deposits SOL from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         require!(amount > MIN_DEPOSIT, ErrorCode::DepositBelowMinimum);
 
-        // Transfer tokens from user to vault
-        let cpi_accounts = Transfer {
-            from: ctx.accounts.user_token_account.to_account_info(),
-            to: ctx.accounts.vault_token_account.to_account_info(),
-            authority: ctx.accounts.user.to_account_info(),
-        };
+        // Transfer SOL from user to vault
+        let cpi_context = CpiContext::new(
+            ctx.accounts.system_program.to_account_info(),
+            system_program::Transfer {
+                from: ctx.accounts.user.to_account_info(),
+                to: ctx.accounts.user_vault.to_account_info(),
+            },
+        );
+        system_program::transfer(cpi_context, amount)?;
 
-        let cpi_program = ctx.accounts.token_program.to_account_info();
-        let cpi_ctx = CpiContext::new(cpi_program, cpi_accounts);
-
-        token::transfer(cpi_ctx, amount)?;
-
+        // Update the Vault PDA
         let vault = &mut ctx.accounts.user_vault;
         vault.owner = ctx.accounts.user.key();
-        vault.deposited_amount =
-            vault.deposited_amount.checked_add(amount).ok_or(ErrorCode::Overflow)?;
 
-        msg!("Deposited {} RAIKU tokens to vault", amount);
+        msg!("Deposited {} SOL to vault", amount);
         Ok(())
     }
 
@@ -70,26 +60,20 @@ pub mod escrow_contract {
         );
         require!(amount > 0, ErrorCode::ZeroSettlement);
 
-        let vault = &mut ctx.accounts.user_vault;
-        vault.deposited_amount =
-            vault.deposited_amount.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
+        // Transfer tokens from vault to treasury using PDA signer.
+        // We can't make a transfer by calling the system program, because the PDA
+        // is owned by this escrow program. So instead we mutate the `lamports` fields.
+        // https://stackoverflow.com/a/73609513 I haven't seen anything more idiomatic
+        let vault_account_info = ctx.accounts.user_vault.to_account_info();
+        let treasury_account_info = ctx.accounts.treasury_account.to_account_info();
 
-        // Transfer tokens from vault to treasury using PDA signer
-        let seeds = &[b"user-vault", user_pubkey.as_ref(), &[ctx.bumps.user_vault]];
-        let signer_seeds = &[&seeds[..]];
+        let vault_lamports_initial = vault_account_info.lamports();
+        let treasury_lamports_initial = treasury_account_info.lamports();
 
-        let cpi_accounts = Transfer {
-            from: ctx.accounts.vault_token_account.to_account_info(),
-            to: ctx.accounts.treasury_token_account.to_account_info(),
-            authority: ctx.accounts.user_vault.to_account_info(),
-        };
+        **vault_account_info.lamports.borrow_mut() = vault_lamports_initial.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
+        **treasury_account_info.lamports.borrow_mut() = treasury_lamports_initial.checked_add(amount).ok_or(ErrorCode::Overflow)?;
 
-        let cpi_program = ctx.accounts.token_program.to_account_info();
-        let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
-
-        token::transfer(cpi_ctx, amount)?;
-
-        msg!("Settled payment of {} RAIKU tokens from user {} to treasury", amount, user_pubkey);
+        msg!("Settled payment of {} SOL from user {} to treasury", amount, user_pubkey);
         Ok(())
     }
 }
@@ -98,18 +82,6 @@ pub mod escrow_contract {
 pub struct Deposit<'info> {
     #[account(mut)]
     pub user: Signer<'info>,
-
-    /// The RAIKU token mint - validated against compile-time constant
-    #[account(address = RAIKU_MINT)]
-    pub raiku_mint: Account<'info, Mint>,
-
-    /// User's RAIKU token account
-    #[account(
-        mut,
-        associated_token::mint = raiku_mint,
-        associated_token::authority = user
-    )]
-    pub user_token_account: Account<'info, TokenAccount>,
 
     /// User's vault PDA - stores deposit state
     #[account(
@@ -121,32 +93,16 @@ pub struct Deposit<'info> {
     )]
     pub user_vault: Account<'info, UserVault>,
 
-    /// Vault's token account - holds the actual tokens
-    #[account(
-        init_if_needed,
-        payer = user,
-        associated_token::mint = raiku_mint,
-        associated_token::authority = user_vault
-    )]
-    pub vault_token_account: Account<'info, TokenAccount>,
-
-    pub token_program: Program<'info, Token>,
-    // Needed for init_if_needed of vault_token_account
-    pub associated_token_program: Program<'info, AssociatedToken>,
-    // Needed for init_if_needed calls to create new accounts
+    /// The Solana System Program - Invoked by `init_if_needed` to create new accounts
     pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
-#[instruction(user_pubkey: Pubkey, amount: u64)]
+#[instruction(user_pubkey: Pubkey)]
 pub struct SettlePayment<'info> {
     /// Marketplace service authority - must match MARKETPLACE_SERVICE_AUTHORITY
     #[account(mut)]
     pub marketplace_authority: Signer<'info>,
-
-    /// The RAIKU token mint - validated against compile-time constant
-    #[account(address = RAIKU_MINT)]
-    pub raiku_mint: Account<'info, Mint>,
 
     /// User's vault PDA - must exist and have sufficient balance
     #[account(
@@ -157,34 +113,26 @@ pub struct SettlePayment<'info> {
     )]
     pub user_vault: Account<'info, UserVault>,
 
-    /// Vault's token account - source of the transfer
-    #[account(
-        mut,
-        associated_token::mint = raiku_mint,
-        associated_token::authority = user_vault
-    )]
-    pub vault_token_account: Account<'info, TokenAccount>,
-
-    /// Treasury token account - destination of the transfer
+    /// Treasury account - destination of the transfer
     /// Validated against TREASURY_ACCOUNTS[0]
+    /// CHECK: The address is checked against a specific whitelist, and is only used to receive SOL.
     #[account(
         mut,
         address = TREASURY_ACCOUNTS[0],
-        token::mint = raiku_mint
     )]
-    pub treasury_token_account: Account<'info, TokenAccount>,
+    pub treasury_account: AccountInfo<'info>,
 
-    pub token_program: Program<'info, Token>,
+    /// The Solana System Program
+    pub system_program: Program<'info, System>,
 }
 
-/// Per-user vault account that tracks deposited tokens
+/// Per-user vault account that tracks deposited SOL
+/// We store the owner account for simple indexing off-chain.
 #[account]
 #[derive(InitSpace)]
 pub struct UserVault {
     /// Owner of this vault
     pub owner: Pubkey,
-    /// Total amount deposited
-    pub deposited_amount: u64,
 }
 
 #[error_code]
