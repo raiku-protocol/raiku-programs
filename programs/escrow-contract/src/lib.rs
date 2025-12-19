@@ -40,9 +40,6 @@ pub mod escrow_contract {
         system_program::transfer(cpi_context, amount)?;
 
         // Update the Vault PDA
-        // TODO is it necessary to have any storage in the PDA at all?
-        // We can already tell whether the user is the correct owner based on the seed.
-        // Only reason I can see to keep it is to have a backwards mapping from PDAs to owners.
         let vault = &mut ctx.accounts.user_vault;
         vault.owner = ctx.accounts.user.key();
 
@@ -130,7 +127,8 @@ pub struct SettlePayment<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// Per-user vault account that tracks deposited tokens
+/// Per-user vault account that tracks deposited SOL
+/// We store the owner account for simple indexing off-chain.
 #[account]
 #[derive(InitSpace)]
 pub struct UserVault {
