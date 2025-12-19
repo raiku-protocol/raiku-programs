@@ -12,7 +12,9 @@ describe("escrow contract", () => {
   function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
     const keypairJson = process.env.RAIKU_MARKETPLACE_SERVICE_KEYPAIR;
     if (!keypairJson) {
-      throw new Error("RAIKU_MARKETPLACE_SERVICE_KEYPAIR environment variable not set");
+      throw new Error(
+        "RAIKU_MARKETPLACE_SERVICE_KEYPAIR environment variable not set"
+      );
     }
     return anchor.web3.Keypair.fromSecretKey(
       new Uint8Array(JSON.parse(keypairJson))
@@ -26,7 +28,9 @@ describe("escrow contract", () => {
     }
     const keypairs = JSON.parse(treasuryKeypairsJson);
     if (!Array.isArray(keypairs) || keypairs.length !== 1) {
-      throw new Error("RAIKU_TREASURY_KEYPAIRS must be an array of 1 keypair array");
+      throw new Error(
+        "RAIKU_TREASURY_KEYPAIRS must be an array of 1 keypair array"
+      );
     }
     return keypairs.map((kp: number[]) =>
       anchor.web3.Keypair.fromSecretKey(new Uint8Array(kp))
@@ -58,9 +62,16 @@ describe("escrow contract", () => {
 
       // Fetch final balances and calculate rent exemption
       let user_final_sol_balance = await provider.connection.getBalance(user);
-      let vault_final_sol_balance = await provider.connection.getBalance(userVault);
-      const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
-      const vaultRentExemption = await provider.connection.getMinimumBalanceForRentExemption(vaultAccountInfo.space);
+      let vault_final_sol_balance = await provider.connection.getBalance(
+        userVault
+      );
+      const vaultAccountInfo = await provider.connection.getAccountInfo(
+        userVault
+      );
+      const vaultRentExemption =
+        await provider.connection.getMinimumBalanceForRentExemption(
+          vaultAccountInfo.space
+        );
 
       // Check that the user's balance has decreased and the vault's balance has increased.
 
@@ -113,7 +124,9 @@ describe("escrow contract", () => {
 
       // Record the initial balances
       const vaultInitialSol = await provider.connection.getBalance(userVault);
-      const treasuryInitialSol = await provider.connection.getBalance(treasuryAccounts[0]);
+      const treasuryInitialSol = await provider.connection.getBalance(
+        treasuryAccounts[0]
+      );
 
       // Execute the settle_payment instruction
       await program.methods
@@ -124,12 +137,14 @@ describe("escrow contract", () => {
         })
         .signers([marketplaceServiceKeypair])
         .rpc();
-      
+
       console.log("finished executing the call");
 
       // Record the final balances
       const vaultFinalSol = await provider.connection.getBalance(userVault);
-      const treasuryFinalSol = await provider.connection.getBalance(treasuryAccounts[0]);
+      const treasuryFinalSol = await provider.connection.getBalance(
+        treasuryAccounts[0]
+      );
 
       // Assertions
       assert.equal(
@@ -177,7 +192,8 @@ describe("escrow contract", () => {
 
     it("Fails with insufficient balance", async () => {
       const vaultBalance = await provider.connection.getBalance(userVault);
-      const excessiveAmount = vaultBalance + 1000 * anchor.web3.LAMPORTS_PER_SOL;
+      const excessiveAmount =
+        vaultBalance + 1000 * anchor.web3.LAMPORTS_PER_SOL;
 
       try {
         await program.methods
