@@ -194,51 +194,49 @@ describe("escrow contract", () => {
       }
     });
 
-  //   it("Fails with insufficient balance", async () => {
-  //     const vaultBalance = await program.account.userVault.fetch(userVault);
-  //     const excessiveAmount = vaultBalance.depositedAmount.add(
-  //       new anchor.BN(1000 * 10 ** 9)
-  //     );
+    it("Fails with insufficient balance", async () => {
+      const vaultBalance = await provider.connection.getBalance(userVault);
+      const excessiveAmount = vaultBalance + 1000 * LAMPORTS_PER_SOL;
 
-  //     try {
-  //       await program.methods
-  //         .settlePayment(user, excessiveAmount)
-  //         .accounts({
-  //           marketplaceAuthority: marketplaceServiceKeypair.publicKey,
-  //           treasuryTokenAccount: treasuryAccounts[0],
-  //         })
-  //         .signers([marketplaceServiceKeypair])
-  //         .rpc();
-  //       assert.fail("Should have failed with insufficient balance error");
-  //     } catch (err) {
-  //       assert.include(
-  //         err.message,
-  //         "InsufficientBalance",
-  //         "Should fail with InsufficientBalance error"
-  //       );
-  //     }
-  //   });
+      try {
+        await program.methods
+          .settlePayment(user, new anchor.BN(excessiveAmount))
+          .accounts({
+            marketplaceAuthority: marketplaceServiceKeypair.publicKey,
+            treasuryAccount: treasuryAccounts[0],
+          })
+          .signers([marketplaceServiceKeypair])
+          .rpc();
+        assert.fail("Should have failed with insufficient balance error");
+      } catch (err) {
+        assert.include(
+          err.message,
+          "InsufficientBalance",
+          "Should fail with InsufficientBalance error"
+        );
+      }
+    });
 
-  //   it("Fails with zero amount", async () => {
-  //     const zeroAmount = new anchor.BN(0);
+    it("Fails with zero amount", async () => {
+      const zeroAmount = new anchor.BN(0);
 
-  //     try {
-  //       await program.methods
-  //         .settlePayment(user, zeroAmount)
-  //         .accounts({
-  //           marketplaceAuthority: marketplaceServiceKeypair.publicKey,
-  //           treasuryTokenAccount: treasuryAccounts[0],
-  //         })
-  //         .signers([marketplaceServiceKeypair])
-  //         .rpc();
-  //       assert.fail("Should have failed with invalid amount error");
-  //     } catch (err) {
-  //       assert.include(
-  //         err.message,
-  //         "InvalidAmount",
-  //         "Should fail with InvalidAmount error"
-  //       );
-  //     }
-  //   });
+      try {
+        await program.methods
+          .settlePayment(user, zeroAmount)
+          .accounts({
+            marketplaceAuthority: marketplaceServiceKeypair.publicKey,
+            treasuryAccount: treasuryAccounts[0],
+          })
+          .signers([marketplaceServiceKeypair])
+          .rpc();
+        assert.fail("Should have failed with invalid amount error");
+      } catch (err) {
+        assert.include(
+          err.message,
+          "InvalidAmount",
+          "Should fail with InvalidAmount error"
+        );
+      }
+    });
   });
 });
