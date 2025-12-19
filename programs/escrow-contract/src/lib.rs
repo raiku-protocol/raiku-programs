@@ -32,6 +32,8 @@ pub mod escrow_contract {
     /// Deposits SOL from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         require!(amount > MIN_DEPOSIT, ErrorCode::DepositBelowMinimum);
+        //TODO should we make sure that the account is not closing?
+        // It seems natural to do so, but perhaps isn't really necessary and costs on-chain compute.
 
         // Transfer SOL from user to vault
         let cpi_context = CpiContext::new(
