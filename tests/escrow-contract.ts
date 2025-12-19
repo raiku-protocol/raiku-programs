@@ -42,8 +42,8 @@ describe("escrow contract", () => {
       const depositAmount = 500 * anchor.web3.LAMPORTS_PER_SOL; // 500 tokens
       const user = provider.wallet.publicKey;
 
-      let user_initial_sol_balance = await provider.connection.getBalance(user);
-      assert.isAbove(user_initial_sol_balance, depositAmount);
+      let userInitialSol = await provider.connection.getBalance(user);
+      assert.isAbove(userInitialSol, depositAmount);
 
       // Make the deposit
       await program.methods.deposit(new anchor.BN(depositAmount)).rpc();
@@ -61,8 +61,8 @@ describe("escrow contract", () => {
       );
 
       // Fetch final balances and calculate rent exemption
-      const user_final_sol_balance = await provider.connection.getBalance(user);
-      const vault_final_sol_balance = await provider.connection.getBalance(
+      const userfinalSol = await provider.connection.getBalance(user);
+      const vaultfinalSol = await provider.connection.getBalance(
         userVault
       );
       const vaultAccountInfo = await provider.connection.getAccountInfo(
@@ -76,13 +76,13 @@ describe("escrow contract", () => {
 
       // Check that the user's balance has decreased and the vault's balance has increased.
       assert.equal(
-        user_final_sol_balance,
-        user_initial_sol_balance - depositAmount - vaultRentExemption - fee,
+        userfinalSol,
+        userInitialSol - depositAmount - vaultRentExemption - fee,
         "User token balance should be reduced"
       );
 
       assert.equal(
-        vault_final_sol_balance,
+        vaultfinalSol,
         depositAmount + vaultRentExemption,
         "Vault token balance should match deposit amount"
       );
