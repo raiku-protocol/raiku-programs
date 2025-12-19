@@ -7,7 +7,7 @@ declare_id!("FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS");
 pub const MARKETPLACE_SERVICE_AUTHORITY: Pubkey =
     Pubkey::from_str_const("7KBjjHSk8c92HHckyVH3Hq4bD5UwgB8t8TkoFSZkchjE");
 
-/// Treasury token account for receiving settled payments. This is a SOL account.
+/// Treasury token account for receiving settled payments.
 /// Update this address before deploying to production.
 pub const TREASURY_ACCOUNTS: [Pubkey; 1] = [
     Pubkey::from_str_const("BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a"),
@@ -44,8 +44,6 @@ pub mod escrow_contract {
 
     /// Settles payment by deducting from user's vault and transferring to treasury
     /// Only callable by the marketplace service authority
-    /// 
-    /// Vaults are never cleaned up here even if they are completely drained
     pub fn settle_payment(
         ctx: Context<SettlePayment>,
         user_pubkey: Pubkey,
@@ -106,7 +104,6 @@ pub struct SettlePayment<'info> {
         mut,
         seeds = [b"user-vault", user_pubkey.as_ref()],
         bump,
-        //TODO Restore this constraint. It is disabled for debugging only.
         constraint = user_vault.owner == user_pubkey @ ErrorCode::InvalidVaultOwner
     )]
     pub user_vault: Account<'info, UserVault>,
@@ -117,12 +114,11 @@ pub struct SettlePayment<'info> {
     /// TODO (Is the above check comment correct?)
     #[account(
         mut,
-        //TODO Restore this constraint. It is disabled for debugging only.
         address = TREASURY_ACCOUNTS[0],
     )]
     pub treasury_account: AccountInfo<'info>,
 
-    /// The Solana System Program - Invoked by `init_if_needed` to create new accounts
+    /// The Solana System Program
     pub system_program: Program<'info, System>,
 }
 

@@ -2,10 +2,6 @@ import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
-import { LAMPORTS_PER_SOL } from "@solana/web3.js";
-// import { LAMPORTS_PER_SOL } from '@solana/web3.js';
-
-
 
 describe("escrow contract", () => {
   anchor.setProvider(anchor.AnchorProvider.env());
@@ -13,7 +9,7 @@ describe("escrow contract", () => {
   const program = anchor.workspace.escrowContract as Program<EscrowContract>;
   const provider = anchor.AnchorProvider.env();
 
- function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
+  function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
     const keypairJson = process.env.RAIKU_MARKETPLACE_SERVICE_KEYPAIR;
     if (!keypairJson) {
       throw new Error("RAIKU_MARKETPLACE_SERVICE_KEYPAIR environment variable not set");
@@ -92,27 +88,14 @@ describe("escrow contract", () => {
     before(async () => {
       marketplaceServiceKeypair = loadMarketplaceServiceKeypair();
       treasuryAccounts = loadTreasuryKeypairs().map((kp) => kp.publicKey);
+      user = provider.wallet.publicKey;
 
       // Airdrop SOL to marketplace service for transaction fees
       const airdropSig = await provider.connection.requestAirdrop(
         marketplaceServiceKeypair.publicKey,
-        2 * LAMPORTS_PER_SOL
+        2 * anchor.web3.LAMPORTS_PER_SOL
       );
       await provider.connection.confirmTransaction(airdropSig);
-
-      // TODO determine whether this airdrop is still necessary. For now I'm keeping it to be sure the accounts exist.
-      // Create treasury accounts and airdrop SOL to treasury owners
-      for (const treasuryAccount of treasuryAccounts) {
-
-        // Airdrop SOL to treasury owner for rent exemption
-        const treasuryAirdropSig = await provider.connection.requestAirdrop(
-          treasuryAccount,
-          LAMPORTS_PER_SOL
-        );
-        await provider.connection.confirmTransaction(treasuryAirdropSig);
-      }
-
-      user = provider.wallet.publicKey;
 
       // Initialize vault with a deposit from the user
       const depositAmount = new anchor.BN(5000 * 10 ** 9);
@@ -126,7 +109,7 @@ describe("escrow contract", () => {
     });
 
     it("Successfully settles payment to treasury", async () => {
-      const settleAmount = 1_000 * LAMPORTS_PER_SOL;
+      const settleAmount = 1_000 * anchor.web3.LAMPORTS_PER_SOL;
 
       // Record the initial balances
       const vaultInitialSol = await provider.connection.getBalance(userVault);
@@ -173,7 +156,7 @@ describe("escrow contract", () => {
       );
       await provider.connection.confirmTransaction(airdropSig);
 
-      const settleAmount = 100 * LAMPORTS_PER_SOL;
+      const settleAmount = 100 * anchor.web3.LAMPORTS_PER_SOL;
 
       try {
         await program.methods
@@ -196,7 +179,7 @@ describe("escrow contract", () => {
 
     it("Fails with insufficient balance", async () => {
       const vaultBalance = await provider.connection.getBalance(userVault);
-      const excessiveAmount = vaultBalance + 1000 * LAMPORTS_PER_SOL;
+      const excessiveAmount = vaultBalance + 1000 * anchor.web3.LAMPORTS_PER_SOL;
 
       try {
         await program.methods
