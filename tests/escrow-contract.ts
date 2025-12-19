@@ -164,35 +164,35 @@ describe("escrow contract", () => {
       );
     });
 
-  //   it("Fails when called by unauthorized account", async () => {
-  //     const unauthorizedKeypair = anchor.web3.Keypair.generate();
+    it("Fails when called by unauthorized account", async () => {
+      const unauthorizedKeypair = anchor.web3.Keypair.generate();
 
-  //     const airdropSig = await provider.connection.requestAirdrop(
-  //       unauthorizedKeypair.publicKey,
-  //       anchor.web3.LAMPORTS_PER_SOL
-  //     );
-  //     await provider.connection.confirmTransaction(airdropSig);
+      const airdropSig = await provider.connection.requestAirdrop(
+        unauthorizedKeypair.publicKey,
+        anchor.web3.LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropSig);
 
-  //     const settleAmount = new anchor.BN(100 * 10 ** 9);
+      const settleAmount = 100 * LAMPORTS_PER_SOL;
 
-  //     try {
-  //       await program.methods
-  //         .settlePayment(user, settleAmount)
-  //         .accounts({
-  //           marketplaceAuthority: unauthorizedKeypair.publicKey,
-  //           treasuryTokenAccount: treasuryAccounts[0],
-  //         })
-  //         .signers([unauthorizedKeypair])
-  //         .rpc();
-  //       assert.fail("Should have failed with unauthorized error");
-  //     } catch (err) {
-  //       assert.include(
-  //         err.message,
-  //         "UnauthorizedMarketplace",
-  //         "Should fail with UnauthorizedMarketplace error"
-  //       );
-  //     }
-  //   });
+      try {
+        await program.methods
+          .settlePayment(user, new anchor.BN(settleAmount))
+          .accounts({
+            marketplaceAuthority: unauthorizedKeypair.publicKey,
+            treasuryAccount: treasuryAccounts[0],
+          })
+          .signers([unauthorizedKeypair])
+          .rpc();
+        assert.fail("Should have failed with unauthorized error");
+      } catch (err) {
+        assert.include(
+          err.message,
+          "UnauthorizedMarketplace",
+          "Should fail with UnauthorizedMarketplace error"
+        );
+      }
+    });
 
   //   it("Fails with insufficient balance", async () => {
   //     const vaultBalance = await program.account.userVault.fetch(userVault);
