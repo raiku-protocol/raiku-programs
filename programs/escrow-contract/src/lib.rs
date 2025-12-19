@@ -9,9 +9,8 @@ pub const MARKETPLACE_SERVICE_AUTHORITY: Pubkey =
 
 /// Treasury token account for receiving settled payments.
 /// Update this address before deploying to production.
-pub const TREASURY_ACCOUNTS: [Pubkey; 1] = [
-    Pubkey::from_str_const("BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a"),
-];
+pub const TREASURY_ACCOUNTS: [Pubkey; 1] =
+    [Pubkey::from_str_const("BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a")];
 
 /// The number of lamports in a single SOL.
 /// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
@@ -20,6 +19,11 @@ pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
 /// The minimum amount of SOL that can be deposited.
 /// Currently the minimum is 1/100 of a SOL.
 pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
+
+//TODO determine the appropriate closing period. Should be longer than the auction period.
+/// The minimum amount of time (specified in slots) that a user must wait before closing their account.
+/// While the account is closing, settlements may occur, but no new deposits or bids may be placed.
+pub const CLOSING_PERIOD: u64 = 100;
 
 #[program]
 pub mod escrow_contract {
@@ -76,6 +80,26 @@ pub mod escrow_contract {
         msg!("Settled payment of {} SOL from user {} to treasury", amount, user_pubkey);
         Ok(())
     }
+
+    /// Allows a user to request account closure ion the future.
+    /// Making this request is the first part of a two part process.
+    /// After the waiting period elapses, the user may complete the closure
+    /// thereby withdrawing there remaining deposit amount.
+    pub fn initiate_closure(ctx: Context<InitiateClosure>) -> Result<()> {
+        // Check whether account is already closing
+        let vault = &mut ctx.accounts.user_vault;
+        require!(vault.closing_at.is_none(), ErrorCode::DepositBelowMinimum);
+
+        // Calculate the closing slot based on the current slot
+        let closing_at = Clock::get().expect("Should be able to get the clock from onchain").slot
+            + CLOSING_PERIOD;
+
+        // Update the Vault PDA to mark the account as closing
+        vault.closing_at = Some(closing_at);
+
+        msg!("Marked account for closure at {closing_at}");
+        Ok(())
+    }
 }
 
 #[derive(Accounts)]
@@ -101,7 +125,7 @@ pub struct Deposit<'info> {
 #[instruction(user_pubkey: Pubkey)]
 pub struct SettlePayment<'info> {
     /// Marketplace service authority - must match MARKETPLACE_SERVICE_AUTHORITY
-    #[account(mut)]
+    #[account(mut)] //TODO, why is this account `mut`?
     pub marketplace_authority: Signer<'info>,
 
     /// User's vault PDA - must exist and have sufficient balance
@@ -126,6 +150,22 @@ pub struct SettlePayment<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[derive(Accounts)]
+pub struct InitiateClosure<'info> {
+    /// The user who wishes to close their account
+    #[account()]
+    pub user: Signer<'info>,
+
+    /// User's vault PDA - must exist and have sufficient balance
+    #[account(
+        mut,
+        seeds = [b"user-vault", user.key().as_ref()],
+        bump,
+        constraint = user_vault.owner == user.key() @ ErrorCode::InvalidVaultOwner
+    )]
+    pub user_vault: Account<'info, UserVault>,
+}
+
 /// Per-user vault account that tracks deposited SOL
 /// We store the owner account for simple indexing off-chain.
 #[account]
@@ -133,6 +173,13 @@ pub struct SettlePayment<'info> {
 pub struct UserVault {
     /// Owner of this vault
     pub owner: Pubkey,
+
+    /// Wether an account is in the process of being closed.
+    /// Normal active accounts will store `None`.
+    ///
+    /// Accounts that are being closed store a block (or slot?) number at which
+    /// the closure can be completed and deposit refund issued.
+    pub closing_at: Option<u64>,
 }
 
 #[error_code]
@@ -149,4 +196,6 @@ pub enum ErrorCode {
     InvalidVaultOwner,
     #[msg("Settling payments of zero value is not allowed")]
     ZeroSettlement,
+    #[msg("Cannot initiate closure because account is already closing")]
+    AlreadyClosing,
 }
