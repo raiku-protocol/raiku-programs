@@ -212,12 +212,12 @@ describe("escrow contract", () => {
           })
           .signers([marketplaceServiceKeypair])
           .rpc();
-        assert.fail("Should have failed with invalid amount error");
+        assert.fail("Should have failed with ZeroSettlement error");
       } catch (err) {
         assert.include(
           err.message,
-          "InvalidAmount",
-          "Should fail with InvalidAmount error"
+          "ZeroSettlement",
+          "Should fail with ZeroSettlement error"
         );
       }
     });

@@ -8,7 +8,6 @@ env:
   CARGO_TERM_COLOR: always
   RAIKU_MINT_KEYPAIR: ${{ secrets.RAIKU_MINT_KEYPAIR }}
   RAIKU_ESCROW_CONTRACT_KEYPAIR: ${{ secrets.RAIKU_ESCROW_CONTRACT_KEYPAIR }}
-  RAIKU_FAUCET_KEYPAIR: ${{ secrets.RAIKU_FAUCET_KEYPAIR }}
   RAIKU_DEPLOY_PAYER: ${{ secrets.RAIKU_DEPLOY_PAYER }}
   RAIKU_DEVNET_RPC_URL: ${{ secrets.RAIKU_DEVNET_RPC_URL }}
   RAIKU_TREASURY_KEYPAIRS: ${{ secrets.RAIKU_TREASURY_KEYPAIRS }}
@@ -31,7 +30,6 @@ jobs:
         run: |
           mkdir -p target/deploy
           echo "$RAIKU_ESCROW_CONTRACT_KEYPAIR" > target/deploy/escrow_contract-keypair.json
-          echo "$RAIKU_FAUCET_KEYPAIR" > target/deploy/raiku_faucet-keypair.json
       - name: Build
         run: anchor build
       - name: Run tests
@@ -39,6 +37,3 @@ jobs:
       - name: Deploy escrow-contract to private devnet
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: ./scripts/deploy.sh escrow-contract
-      - name: Deploy raiku-faucet to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: ./scripts/deploy.sh raiku-faucet

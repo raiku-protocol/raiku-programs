@@ -13,13 +13,21 @@ pub const TREASURY_ACCOUNTS: [Pubkey; 1] = [
     Pubkey::from_str_const("BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a"),
 ];
 
+/// The number of lamports in a single SOL.
+/// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
+pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
+
+/// The minimum amount of SOL that can be deposited.
+/// Currently the minimum is 1/100 of a SOL.
+pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
+
 #[program]
 pub mod escrow_contract {
     use super::*;
 
     /// Deposits RAIKU tokens from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-        require!(amount > 0, ErrorCode::InvalidAmount);
+        require!(amount > MIN_DEPOSIT, ErrorCode::DepositBelowMinimum);
 
         // Transfer SOL from user to vault
         let cpi_context = CpiContext::new(
@@ -53,7 +61,7 @@ pub mod escrow_contract {
             ctx.accounts.marketplace_authority.key() == MARKETPLACE_SERVICE_AUTHORITY,
             ErrorCode::UnauthorizedMarketplace
         );
-        require!(amount > 0, ErrorCode::InvalidAmount);
+        require!(amount > 0, ErrorCode::ZeroSettlement);
 
         // Transfer tokens from vault to treasury using PDA signer.
         // We can't make a transfer by calling the system program, because the PDA
@@ -132,8 +140,8 @@ pub struct UserVault {
 
 #[error_code]
 pub enum ErrorCode {
-    #[msg("Amount must be greater than zero")]
-    InvalidAmount,
+    #[msg("Deposit amount must be greater than the minimum")]
+    DepositBelowMinimum,
     #[msg("Arithmetic overflow")]
     Overflow,
     #[msg("Unauthorized: only marketplace service can call this instruction")]
@@ -142,4 +150,6 @@ pub enum ErrorCode {
     InsufficientBalance,
     #[msg("Vault owner does not match expected user")]
     InvalidVaultOwner,
+    #[msg("Settling payments of zero value is not allowed")]
+    ZeroSettlement,
 }
