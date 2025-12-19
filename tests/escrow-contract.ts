@@ -110,38 +110,11 @@ describe("escrow contract", () => {
           LAMPORTS_PER_SOL
         );
         await provider.connection.confirmTransaction(treasuryAirdropSig);
-
-        // Create token account for this treasury
-        // const treasuryTokenAccount = await createAccount(
-        //   provider.connection,
-        //   provider.wallet.payer,
-        //   raikuMint,
-        //   treasuryKeypair.publicKey
-        // );
-
-        // treasuryAccounts.push(treasuryTokenAccount);
       }
 
       user = provider.wallet.publicKey;
-      // const userTokenAccountInfo = await getOrCreateAssociatedTokenAccount(
-      //   provider.connection,
-      //   provider.wallet.payer,
-      //   raikuMint,
-      //   user
-      // );
-      // const userTokenAccount = userTokenAccountInfo.address;
 
-      // const mintAmount = 10000 * 10 ** 9;
-      // await mintTo(
-      //   provider.connection,
-      //   provider.wallet.payer,
-      //   raikuMint,
-      //   userTokenAccount,
-      //   provider.wallet.publicKey,
-      //   mintAmount
-      // );
-
-      // Deposit to vault
+      // Initialize vault with a deposit from the user
       const depositAmount = new anchor.BN(5000 * 10 ** 9);
       await program.methods.deposit(depositAmount).rpc();
 
@@ -150,11 +123,6 @@ describe("escrow contract", () => {
         [Buffer.from("user-vault"), user.toBuffer()],
         program.programId
       );
-
-      // vaultTokenAccount = anchor.utils.token.associatedAddress({
-      //   mint: raikuMint,
-      //   owner: userVault,
-      // });
     });
 
     it("Successfully settles payment to treasury", async () => {
@@ -188,15 +156,6 @@ describe("escrow contract", () => {
         vaultInitialSol - settleAmount,
         "Vault deposited_amount should be reduced"
       );
-
-      // const vaultTokenAfter = await getAccount(
-      //   provider.connection,
-      //   vaultTokenAccount
-      // );
-      // const treasuryTokenAfter = await getAccount(
-      //   provider.connection,
-      //   treasuryAccounts[0]
-      // );
 
       assert.equal(
         treasuryFinalSol,
