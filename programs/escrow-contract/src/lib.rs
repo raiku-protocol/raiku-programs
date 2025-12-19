@@ -25,7 +25,7 @@ pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
 pub mod escrow_contract {
     use super::*;
 
-    /// Deposits RAIKU tokens from user to their vault PDA
+    /// Deposits SOL from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         require!(amount > MIN_DEPOSIT, ErrorCode::DepositBelowMinimum);
 
@@ -73,7 +73,7 @@ pub mod escrow_contract {
         **vault_account_info.lamports.borrow_mut() = vault_lamports_initial.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
         **treasury_account_info.lamports.borrow_mut() = treasury_lamports_initial.checked_add(amount).ok_or(ErrorCode::Overflow)?;
 
-        msg!("Settled payment of {} RAIKU tokens from user {} to treasury", amount, user_pubkey);
+        msg!("Settled payment of {} SOL from user {} to treasury", amount, user_pubkey);
         Ok(())
     }
 }
