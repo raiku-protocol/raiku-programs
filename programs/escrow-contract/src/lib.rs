@@ -1,6 +1,6 @@
 use anchor_lang::{prelude::*, Discriminator};
 use anchor_spl::{
-    associated_token::AssociatedToken,
+    associated_token::{AssociatedToken, spl_associated_token_account::solana_program::native_token::LAMPORTS_PER_SOL},
     token::{self, Mint, Token, TokenAccount, Transfer},
 };
 
@@ -24,13 +24,17 @@ pub const TREASURY_ACCOUNTS: [Pubkey; 1] = [
     Pubkey::from_str_const("2B2fgqbosRmRh5Jfee1CcguK748eHpMAATiJvBvT2xDa"),
 ];
 
+/// The minimum amount of SOL that can be deposited.
+/// Currently the minimum is 1/100 of a SOL.
+pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
+
 #[program]
 pub mod escrow_contract {
     use super::*;
 
     /// Deposits RAIKU tokens from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-        require!(amount > 0, ErrorCode::InvalidAmount);
+        require!(amount > MIN_DEPOSIT, ErrorCode::DepositBelowMinimum);
 
         // Transfer tokens from user to vault
         let cpi_accounts = Transfer {
@@ -64,7 +68,7 @@ pub mod escrow_contract {
             ctx.accounts.marketplace_authority.key() == MARKETPLACE_SERVICE_AUTHORITY,
             ErrorCode::UnauthorizedMarketplace
         );
-        require!(amount > 0, ErrorCode::InvalidAmount);
+        require!(amount > 0, ErrorCode::ZeroSettlement);
 
         let vault = &mut ctx.accounts.user_vault;
         vault.deposited_amount =
@@ -185,8 +189,8 @@ pub struct UserVault {
 
 #[error_code]
 pub enum ErrorCode {
-    #[msg("Amount must be greater than zero")]
-    InvalidAmount,
+    #[msg("Deposit amount must be greater than the minimum")]
+    DepositBelowMinimum,
     #[msg("Arithmetic overflow")]
     Overflow,
     #[msg("Unauthorized: only marketplace service can call this instruction")]
@@ -195,4 +199,6 @@ pub enum ErrorCode {
     InsufficientBalance,
     #[msg("Vault owner does not match expected user")]
     InvalidVaultOwner,
+    #[msg("Settling payments of zero value is not allowed")]
+    ZeroSettlement,
 }
