@@ -3,39 +3,39 @@ import { Program } from "@coral-xyz/anchor";
 import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
 
+function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
+  const keypairJson = process.env.RAIKU_MARKETPLACE_SERVICE_KEYPAIR;
+  if (!keypairJson) {
+    throw new Error(
+      "RAIKU_MARKETPLACE_SERVICE_KEYPAIR environment variable not set"
+    );
+  }
+  return anchor.web3.Keypair.fromSecretKey(
+    new Uint8Array(JSON.parse(keypairJson))
+  );
+}
+
+function loadTreasuryKeypairs(): anchor.web3.Keypair[] {
+  const treasuryKeypairsJson = process.env.RAIKU_TREASURY_KEYPAIRS;
+  if (!treasuryKeypairsJson) {
+    throw new Error("RAIKU_TREASURY_KEYPAIRS environment variable not set");
+  }
+  const keypairs = JSON.parse(treasuryKeypairsJson);
+  if (!Array.isArray(keypairs) || keypairs.length !== 1) {
+    throw new Error(
+      "RAIKU_TREASURY_KEYPAIRS must be an array of 1 keypair array"
+    );
+  }
+  return keypairs.map((kp: number[]) =>
+    anchor.web3.Keypair.fromSecretKey(new Uint8Array(kp))
+  );
+}
+
 describe("escrow contract", () => {
   anchor.setProvider(anchor.AnchorProvider.env());
 
   const program = anchor.workspace.escrowContract as Program<EscrowContract>;
   const provider = anchor.AnchorProvider.env();
-
-  function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
-    const keypairJson = process.env.RAIKU_MARKETPLACE_SERVICE_KEYPAIR;
-    if (!keypairJson) {
-      throw new Error(
-        "RAIKU_MARKETPLACE_SERVICE_KEYPAIR environment variable not set"
-      );
-    }
-    return anchor.web3.Keypair.fromSecretKey(
-      new Uint8Array(JSON.parse(keypairJson))
-    );
-  }
-
-  function loadTreasuryKeypairs(): anchor.web3.Keypair[] {
-    const treasuryKeypairsJson = process.env.RAIKU_TREASURY_KEYPAIRS;
-    if (!treasuryKeypairsJson) {
-      throw new Error("RAIKU_TREASURY_KEYPAIRS environment variable not set");
-    }
-    const keypairs = JSON.parse(treasuryKeypairsJson);
-    if (!Array.isArray(keypairs) || keypairs.length !== 1) {
-      throw new Error(
-        "RAIKU_TREASURY_KEYPAIRS must be an array of 1 keypair array"
-      );
-    }
-    return keypairs.map((kp: number[]) =>
-      anchor.web3.Keypair.fromSecretKey(new Uint8Array(kp))
-    );
-  }
 
   describe("deposit", () => {
     it("Deposits SOL into escrow successfully", async () => {
