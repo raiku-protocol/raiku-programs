@@ -176,6 +176,9 @@ pub struct UserVault {
     /// Owner of this vault
     pub owner: Pubkey,
 
+    //TODO consider renaming it to closable_at or similar because it does not
+    // automatically close, and may not be closed until much later.
+
     /// Wether an account is in the process of being closed.
     /// Normal active accounts will store `None`.
     ///
