@@ -13,8 +13,6 @@ describe("escrow contract", () => {
   let userVault: anchor.web3.PublicKey;
 
   before(async () => {
-    // We need the user's address and vault PDA address for most tests
-    // So let's calculate them once here.
     user = provider.wallet.publicKey;
     [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
       [Buffer.from("user-vault"), user.toBuffer()],
