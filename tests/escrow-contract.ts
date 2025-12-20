@@ -367,5 +367,15 @@ describe("escrow contract", () => {
     //     );
     //   }
     // });
+
+    it.skip("Fails when the wrong vault PDA is supplied.", async () => {
+      //TODO
+      // I don't know how to test this. Anchor is "smart" enough that
+      // it prevents users fro mmaking this mistake. But I want to
+      // make it to be sure the contract handles it properly.
+
+      // We also need a test like this for deposit.
+
+    });
   });
 });
