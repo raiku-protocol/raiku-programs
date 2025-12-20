@@ -290,6 +290,9 @@ describe("escrow contract", () => {
       );
     });
 
+    //TODO: I thought these are supposed to run independently. This one
+    // only passes if I skip the one before it. It seems like the initialize
+    // closure call in the previous test affects this test.
     it("Fails when account is already marked for closure", async () => {
       // Initiate closure once
       const txSig = await program.methods
