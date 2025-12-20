@@ -328,4 +328,74 @@ describe("escrow contract", () => {
 
     });
   });
+
+
+  describe("finalize_closure", () => {
+    let user: anchor.web3.PublicKey;
+    let userVault: anchor.web3.PublicKey;
+    let slot_closing_was_initialized; //TODO type?
+
+
+    before(async () => {
+      user = provider.wallet.publicKey;
+
+      // Initialize vault with a deposit from the user
+      const depositAmount = new anchor.BN(5000 * 10 ** 9);
+      await program.methods.deposit(depositAmount).rpc();
+
+      // Derive userVault PDA
+      [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
+        [Buffer.from("user-vault"), user.toBuffer()],
+        program.programId
+      );
+    });
+
+    it("Successfully close", async () => {
+
+      const vaultInitialSol = await provider.connection.getBalance(userVault);
+
+      // Execute the initiate_closure instruction, and record the slot
+      const txSig = await program.methods
+        .initiateClosure()
+        .rpc();
+      let confirmation = await provider.connection.confirmTransaction(txSig);
+      const slotProcessed = confirmation.context.slot;
+
+      //TODO how can I run time forward or wait for a particular slot
+      // before finalizing
+
+      //TODO Send the finalize instruction
+
+      // Record the final vault balance and slot
+      const vaultFinalSol = await provider.connection.getBalance(userVault);
+      const vaultData = await program.account.userVault.fetch(userVault);
+
+      // TODO Assert: User got their money back
+      // assert.equal(
+      //   userFinalSol,
+      //   vaultInitialSol,
+      //   "Users balance should return to original except for transaction fees"
+      // );
+
+      // TODO Assert: vault PDA is gone from storage
+
+    });
+
+    it.skip("Closure not initiated", async () => {
+      const vaultInitialSol = await provider.connection.getBalance(userVault);
+
+      // Execute the finalize_closure instruction.
+      // Noted that closure has never been initialized
+      await program.methods
+        .finalizeClosure()
+        .rpc();
+
+      // Assert the error - had trouble with that before TODO
+      // Assert that the balance hasn't changed? Or is that overkill?
+
+      
+    })
+
+    it.skip("Closure initiated but not yet ripe", async () => {} )
+  });
 });
