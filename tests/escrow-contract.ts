@@ -3,6 +3,9 @@ import { Program } from "@coral-xyz/anchor";
 import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
 
+//TODO copied from rust code. How to access it from the IDL.
+const CLOSING_PERIOD = 100;
+
 describe("escrow contract", () => {
   anchor.setProvider(anchor.AnchorProvider.env());
 
@@ -234,5 +237,135 @@ describe("escrow contract", () => {
         );
       }
     });
+  });
+
+  describe("initiate_closure", () => {
+    //TODO move these initializations one level higher because they
+    // are cheap and repeated too frequently.
+    // But do it on a separate topic branch.
+    let user: anchor.web3.PublicKey;
+    let userVault: anchor.web3.PublicKey;
+
+    before(async () => {
+      user = provider.wallet.publicKey;
+
+      // Initialize vault with a deposit from the user
+      const depositAmount = new anchor.BN(5000 * 10 ** 9);
+      await program.methods.deposit(depositAmount).rpc();
+
+      // Derive userVault PDA
+      [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
+        [Buffer.from("user-vault"), user.toBuffer()],
+        program.programId
+      );
+    });
+
+    //TODO test for when it is already closing
+
+    it("Successfully initiates deposit account closure", async () => {
+
+      const vaultInitialSol = await provider.connection.getBalance(userVault);
+
+      // Execute the initiate_closure instruction, and record the slot
+      const txSig = await program.methods
+        .initiateClosure()
+        .rpc();
+      let confirmation = await provider.connection.confirmTransaction(txSig);
+      const slotProcessed = confirmation.context.slot;
+
+      // Record the final vault balance and slot
+      const vaultFinalSol = await provider.connection.getBalance(userVault);
+      const vaultData = await program.account.userVault.fetch(userVault);
+
+      // Assert: balance has not changed
+      assert.equal(
+        vaultFinalSol,
+        vaultInitialSol,
+        "Vault amount should not change"
+      );
+
+      // Assert: proper closing slot was stored
+      assert.equal(
+        vaultData.closingAt.toNumber(),
+        slotProcessed + CLOSING_PERIOD,
+        "Treasury token balance should increase"
+      );
+    });
+
+    // it("Fails when called by unauthorized account", async () => {
+    //   const unauthorizedKeypair = anchor.web3.Keypair.generate();
+
+    //   const airdropSig = await provider.connection.requestAirdrop(
+    //     unauthorizedKeypair.publicKey,
+    //     anchor.web3.LAMPORTS_PER_SOL
+    //   );
+    //   await provider.connection.confirmTransaction(airdropSig);
+
+    //   const settleAmount = 100 * anchor.web3.LAMPORTS_PER_SOL;
+
+    //   try {
+    //     await program.methods
+    //       .settlePayment(user, new anchor.BN(settleAmount))
+    //       .accounts({
+    //         marketplaceAuthority: unauthorizedKeypair.publicKey,
+    //         treasuryAccount: treasuryAccounts[0],
+    //       })
+    //       .signers([unauthorizedKeypair])
+    //       .rpc();
+    //     assert.fail("Should have failed with unauthorized error");
+    //   } catch (err) {
+    //     assert.include(
+    //       err.message,
+    //       "UnauthorizedMarketplace",
+    //       "Should fail with UnauthorizedMarketplace error"
+    //     );
+    //   }
+    // });
+
+    // it("Fails with insufficient balance", async () => {
+    //   const vaultBalance = await provider.connection.getBalance(userVault);
+    //   const excessiveAmount =
+    //     vaultBalance + 1000 * anchor.web3.LAMPORTS_PER_SOL;
+
+    //   try {
+    //     await program.methods
+    //       .settlePayment(user, new anchor.BN(excessiveAmount))
+    //       .accounts({
+    //         marketplaceAuthority: marketplaceServiceKeypair.publicKey,
+    //         treasuryAccount: treasuryAccounts[0],
+    //       })
+    //       .signers([marketplaceServiceKeypair])
+    //       .rpc();
+    //     assert.fail("Should have failed with insufficient balance error");
+    //   } catch (err) {
+    //     assert.include(
+    //       err.message,
+    //       "InsufficientBalance",
+    //       "Should fail with InsufficientBalance error"
+    //     );
+    //   }
+    // });
+
+    // it("Fails with zero amount", async () => {
+    //   const zeroAmount = new anchor.BN(0);
+
+    //   try {
+    //     await program.methods
+    //       .settlePayment(user, zeroAmount)
+    //       .accounts({
+    //         marketplaceAuthority: marketplaceServiceKeypair.publicKey,
+    //         treasuryAccount: treasuryAccounts[0],
+    //       })
+    //       .signers([marketplaceServiceKeypair])
+    //       .rpc();
+    //     assert.fail("Should have failed with ZeroSettlement error");
+    //   } catch (err) {
+    //     assert.include(
+    //       err.message,
+    //       "ZeroSettlement",
+    //       "Should fail with ZeroSettlement error"
+    //     );
+    //   }
+    // });
   });
 });
