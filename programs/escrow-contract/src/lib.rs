@@ -102,6 +102,34 @@ pub mod escrow_contract {
         msg!("Marked account for closure at {closing_at}");
         Ok(())
     }
+
+    /// Completes the closure of an account that has previously initiated
+    /// closure passed the waiting period. Upon successful closure, all
+    /// funds in the vault are returned to the user and the vault PDA reaped.
+    pub fn finalize_closure(ctx: Context<FinalizeClosure>) -> Result<()> {
+        
+        let vault = &mut ctx.accounts.user_vault;
+        let vault_account_info = vault.to_account_info();
+        let sol_deposited = **vault_account_info.lamports.borrow();
+
+        let user = &mut ctx.accounts.user;
+        let user_account_info = user.to_account_info();
+        let user_initial_balance = **user_account_info.lamports.borrow();
+
+        let current_slot = Clock::get().expect("Should be able to get the clock from onchain").slot; 
+
+        // Make sure the account is eligible for closing
+        let Some(closing_at) = vault.closing_at else { return Err(ErrorCode::ClosingNotInitiated.into()) };
+        require!(closing_at > current_slot, ErrorCode::UnripeForClosing);
+
+        // TODO figure out what happens to the rent exemption funds here.
+        // Give the funds back to the user
+        **vault_account_info.lamports.borrow_mut() = 0;
+        **user_account_info.lamports.borrow_mut() = user_initial_balance + sol_deposited;
+
+        msg!{"Account Closed"}
+        Ok(())
+    }
 }
 
 #[derive(Accounts)]
@@ -168,6 +196,22 @@ pub struct InitiateClosure<'info> {
     pub user_vault: Account<'info, UserVault>,
 }
 
+#[derive(Accounts)]
+pub struct FinalizeClosure<'info> {
+    /// The user who wishes to close their account
+    #[account(mut)]
+    pub user: Signer<'info>,
+
+    /// User's existing vault PDA - must exist and have sufficient balance
+    #[account(
+        mut,
+        seeds = [b"user-vault", user.key().as_ref()],
+        bump,
+        constraint = user_vault.owner == user.key() @ ErrorCode::InvalidVaultOwner
+    )]
+    pub user_vault: Account<'info, UserVault>,
+}
+
 /// Per-user vault account that tracks deposited SOL
 /// We store the owner account for simple indexing off-chain.
 #[account]
@@ -203,4 +247,8 @@ pub enum ErrorCode {
     ZeroSettlement,
     #[msg("Cannot initiate closure because account is already closing")]
     AlreadyClosing,
+    #[msg("You must initiate closure before you can finalize it")]
+    ClosingNotInitiated,
+    #[msg("Closing is initiated, but the waiting period has not yet elapsed")]
+    UnripeForClosing,
 }
