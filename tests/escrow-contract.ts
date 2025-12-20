@@ -260,8 +260,6 @@ describe("escrow contract", () => {
       );
     });
 
-    //TODO test for when it is already closing
-
     it("Successfully initiates deposit account closure", async () => {
 
       const vaultInitialSol = await provider.connection.getBalance(userVault);
@@ -291,82 +289,6 @@ describe("escrow contract", () => {
         "Treasury token balance should increase"
       );
     });
-
-    // it("Fails when called by unauthorized account", async () => {
-    //   const unauthorizedKeypair = anchor.web3.Keypair.generate();
-
-    //   const airdropSig = await provider.connection.requestAirdrop(
-    //     unauthorizedKeypair.publicKey,
-    //     anchor.web3.LAMPORTS_PER_SOL
-    //   );
-    //   await provider.connection.confirmTransaction(airdropSig);
-
-    //   const settleAmount = 100 * anchor.web3.LAMPORTS_PER_SOL;
-
-    //   try {
-    //     await program.methods
-    //       .settlePayment(user, new anchor.BN(settleAmount))
-    //       .accounts({
-    //         marketplaceAuthority: unauthorizedKeypair.publicKey,
-    //         treasuryAccount: treasuryAccounts[0],
-    //       })
-    //       .signers([unauthorizedKeypair])
-    //       .rpc();
-    //     assert.fail("Should have failed with unauthorized error");
-    //   } catch (err) {
-    //     assert.include(
-    //       err.message,
-    //       "UnauthorizedMarketplace",
-    //       "Should fail with UnauthorizedMarketplace error"
-    //     );
-    //   }
-    // });
-
-    // it("Fails with insufficient balance", async () => {
-    //   const vaultBalance = await provider.connection.getBalance(userVault);
-    //   const excessiveAmount =
-    //     vaultBalance + 1000 * anchor.web3.LAMPORTS_PER_SOL;
-
-    //   try {
-    //     await program.methods
-    //       .settlePayment(user, new anchor.BN(excessiveAmount))
-    //       .accounts({
-    //         marketplaceAuthority: marketplaceServiceKeypair.publicKey,
-    //         treasuryAccount: treasuryAccounts[0],
-    //       })
-    //       .signers([marketplaceServiceKeypair])
-    //       .rpc();
-    //     assert.fail("Should have failed with insufficient balance error");
-    //   } catch (err) {
-    //     assert.include(
-    //       err.message,
-    //       "InsufficientBalance",
-    //       "Should fail with InsufficientBalance error"
-    //     );
-    //   }
-    // });
-
-    // it("Fails with zero amount", async () => {
-    //   const zeroAmount = new anchor.BN(0);
-
-    //   try {
-    //     await program.methods
-    //       .settlePayment(user, zeroAmount)
-    //       .accounts({
-    //         marketplaceAuthority: marketplaceServiceKeypair.publicKey,
-    //         treasuryAccount: treasuryAccounts[0],
-    //       })
-    //       .signers([marketplaceServiceKeypair])
-    //       .rpc();
-    //     assert.fail("Should have failed with ZeroSettlement error");
-    //   } catch (err) {
-    //     assert.include(
-    //       err.message,
-    //       "ZeroSettlement",
-    //       "Should fail with ZeroSettlement error"
-    //     );
-    //   }
-    // });
 
     it.skip("Fails when the wrong vault PDA is supplied.", async () => {
       //TODO
