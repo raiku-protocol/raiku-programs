@@ -260,7 +260,7 @@ describe("escrow contract", () => {
       );
     });
 
-    it("Successfully initiates deposit account closure", async () => {
+    it("Successfully initiates account closure", async () => {
 
       const vaultInitialSol = await provider.connection.getBalance(userVault);
 
