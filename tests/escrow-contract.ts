@@ -37,21 +37,28 @@ describe("escrow contract", () => {
   const program = anchor.workspace.escrowContract as Program<EscrowContract>;
   const provider = anchor.AnchorProvider.env();
 
+  let user: anchor.web3.PublicKey;
+  let userVault: anchor.web3.PublicKey;
+
+  before(async () => {
+    // We need the user's address and vault PDA address for most tests
+    // So let's calculate them once here.
+    user = provider.wallet.publicKey;
+    [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
+      [Buffer.from("user-vault"), user.toBuffer()],
+      program.programId
+    );
+  })
+
   describe("deposit", () => {
     it("Deposits SOL into escrow successfully", async () => {
       const depositAmount = 500 * anchor.web3.LAMPORTS_PER_SOL; // 500 tokens
-      const user = provider.wallet.publicKey;
 
       let userInitialSol = await provider.connection.getBalance(user);
       assert.isAbove(userInitialSol, depositAmount);
 
       // Make the deposit
       await program.methods.deposit(new anchor.BN(depositAmount)).rpc();
-
-      const [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
-        [Buffer.from("user-vault"), user.toBuffer()],
-        program.programId
-      );
 
       const vaultAccount = await program.account.userVault.fetch(userVault);
       assert.equal(
@@ -90,15 +97,12 @@ describe("escrow contract", () => {
   });
 
   describe("settle_payment", () => {
-    let user: anchor.web3.PublicKey;
-    let userVault: anchor.web3.PublicKey;
     let treasuryAccounts: anchor.web3.PublicKey[];
     let marketplaceServiceKeypair: anchor.web3.Keypair;
 
     before(async () => {
       marketplaceServiceKeypair = loadMarketplaceServiceKeypair();
       treasuryAccounts = loadTreasuryKeypairs().map((kp) => kp.publicKey);
-      user = provider.wallet.publicKey;
 
       // Airdrop SOL to marketplace service for transaction fees
       const airdropSig = await provider.connection.requestAirdrop(
@@ -110,12 +114,6 @@ describe("escrow contract", () => {
       // Initialize vault with a deposit from the user
       const depositAmount = new anchor.BN(5000 * 10 ** 9);
       await program.methods.deposit(depositAmount).rpc();
-
-      // Derive userVault PDA
-      [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
-        [Buffer.from("user-vault"), user.toBuffer()],
-        program.programId
-      );
     });
 
     it("Successfully settles payment to treasury", async () => {
