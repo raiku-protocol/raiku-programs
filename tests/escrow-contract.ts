@@ -290,6 +290,28 @@ describe("escrow contract", () => {
       );
     });
 
+    it("Fails when account is already marked for closure", async () => {
+      // Initiate closure once
+      const txSig = await program.methods
+        .initiateClosure()
+        .rpc();
+
+      await provider.connection.confirmTransaction(txSig);
+
+      try {
+        await program.methods
+          .initiateClosure()
+          .rpc();
+        assert.fail("Should have failed with AlreadyClosing");
+      } catch (err) {
+        assert.include(
+          err.message,
+          "AlreadyClosing",
+          "Should fail with AlreadyClosing error"
+        );
+      }
+    });
+
     it.skip("Fails when the wrong vault PDA is supplied.", async () => {
       //TODO
       // I don't know how to test this. Anchor is "smart" enough that

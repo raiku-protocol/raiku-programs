@@ -90,7 +90,7 @@ pub mod escrow_contract {
     pub fn initiate_closure(ctx: Context<InitiateClosure>) -> Result<()> {
         // Check whether account is already closing
         let vault = &mut ctx.accounts.user_vault;
-        require!(vault.closing_at.is_none(), ErrorCode::DepositBelowMinimum);
+        require!(vault.closing_at.is_none(), ErrorCode::AlreadyClosing);
 
         // Calculate the closing slot based on the current slot
         let closing_at = Clock::get().expect("Should be able to get the clock from onchain").slot
