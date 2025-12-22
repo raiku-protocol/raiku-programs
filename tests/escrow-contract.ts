@@ -277,6 +277,8 @@ describe("escrow contract", () => {
     // only passes if I skip the one before it. It seems like the initialize
     // closure call in the previous test affects this test.
     it("Fails when account is already marked for closure", async () => {
+
+      // This one is supposed to work, but it is failing with AlreadyClosed
       // Initiate closure once
       const txSig = await program.methods
         .initiateClosure()
@@ -328,6 +330,7 @@ describe("escrow contract", () => {
 
       const vaultInitialSol = await provider.connection.getBalance(userVault);
 
+      //TODO this one is failing
       // Execute the initiate_closure instruction, and record the slot
       const txSig = await program.methods
         .initiateClosure()
