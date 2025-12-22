@@ -83,10 +83,10 @@ pub mod escrow_contract {
         Ok(())
     }
 
-    /// Allows a user to request account closure ion the future.
+    /// Allows a user to request account closure in the future.
     /// Making this request is the first part of a two part process.
     /// After the waiting period elapses, the user may complete the closure
-    /// thereby withdrawing there remaining deposit amount.
+    /// thereby withdrawing their remaining deposit amount.
     pub fn initiate_closure(ctx: Context<InitiateClosure>) -> Result<()> {
         // Check whether account is already closing
         let vault = &mut ctx.accounts.user_vault;
