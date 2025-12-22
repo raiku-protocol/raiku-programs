@@ -65,5 +65,9 @@ value=$(fetch_secret "devnet-aot-marketplace-authority-keypair")
 echo "RAIKU_MARKETPLACE_SERVICE_KEYPAIR='$value'" >> .env
 echo -e "${GREEN}✓ RAIKU_MARKETPLACE_SERVICE_KEYPAIR${NC}"
 
+value=$(fetch_secret "devnet-treasury-keypairs")
+echo "RAIKU_TREASURY_KEYPAIRS='$value'" >> .env
+echo -e "${GREEN}✓ RAIKU_TREASURY_KEYPAIRS${NC}"
+
 echo ""
 echo -e "${GREEN}Done.${NC}"
