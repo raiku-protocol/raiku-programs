@@ -235,24 +235,12 @@ describe("escrow contract", () => {
   });
 
   describe("initiate_closure", () => {
-    //TODO move these initializations one level higher because they
-    // are cheap and repeated too frequently.
-    // But do it on a separate topic branch.
-    let user: anchor.web3.PublicKey;
-    let userVault: anchor.web3.PublicKey;
 
     before(async () => {
-      user = provider.wallet.publicKey;
 
       // Initialize vault with a deposit from the user
       const depositAmount = new anchor.BN(5000 * 10 ** 9);
       await program.methods.deposit(depositAmount).rpc();
-
-      // Derive userVault PDA
-      [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
-        [Buffer.from("user-vault"), user.toBuffer()],
-        program.programId
-      );
     });
 
     it("Successfully initiates account closure", async () => {
@@ -326,10 +314,7 @@ describe("escrow contract", () => {
 
 
   describe("finalize_closure", () => {
-    let user: anchor.web3.PublicKey;
-    let userVault: anchor.web3.PublicKey;
-    let slot_closing_was_initialized; //TODO type?
-
+    let slot_closing_was_initialized;
 
     before(async () => {
       user = provider.wallet.publicKey;
@@ -337,12 +322,6 @@ describe("escrow contract", () => {
       // Initialize vault with a deposit from the user
       const depositAmount = new anchor.BN(5000 * 10 ** 9);
       await program.methods.deposit(depositAmount).rpc();
-
-      // Derive userVault PDA
-      [userVault] = anchor.web3.PublicKey.findProgramAddressSync(
-        [Buffer.from("user-vault"), user.toBuffer()],
-        program.programId
-      );
     });
 
     it("Successfully close", async () => {
