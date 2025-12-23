@@ -9,9 +9,8 @@ pub const MARKETPLACE_SERVICE_AUTHORITY: Pubkey =
 
 /// Treasury token account for receiving settled payments.
 /// Update this address before deploying to production.
-pub const TREASURY_ACCOUNTS: [Pubkey; 1] = [
-    Pubkey::from_str_const("BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a"),
-];
+pub const TREASURY_ACCOUNTS: [Pubkey; 1] =
+    [Pubkey::from_str_const("BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a")];
 
 /// The number of lamports in a single SOL.
 /// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
@@ -70,8 +69,10 @@ pub mod escrow_contract {
         let vault_lamports_initial = vault_account_info.lamports();
         let treasury_lamports_initial = treasury_account_info.lamports();
 
-        **vault_account_info.lamports.borrow_mut() = vault_lamports_initial.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
-        **treasury_account_info.lamports.borrow_mut() = treasury_lamports_initial.checked_add(amount).ok_or(ErrorCode::Overflow)?;
+        **vault_account_info.lamports.borrow_mut() =
+            vault_lamports_initial.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
+        **treasury_account_info.lamports.borrow_mut() =
+            treasury_lamports_initial.checked_add(amount).ok_or(ErrorCode::Overflow)?;
 
         msg!("Settled payment of {} SOL from user {} to treasury", amount, user_pubkey);
         Ok(())
@@ -115,7 +116,8 @@ pub struct SettlePayment<'info> {
 
     /// Treasury account - destination of the transfer
     /// Validated against TREASURY_ACCOUNTS[0]
-    /// CHECK: The address is checked against a specific whitelist, and is only used to receive SOL.
+    /// CHECK: The address is checked against a specific whitelist, and is only used to receive
+    /// SOL.
     #[account(
         mut,
         address = TREASURY_ACCOUNTS[0],
