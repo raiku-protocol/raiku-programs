@@ -7,7 +7,7 @@ Solana smart contracts for the Raiku protocol, built using the Anchor framework.
 - [Anchor CLI](https://www.anchor-lang.com/docs/installation) (installed via `make setup`)
 - [Yarn](https://yarnpkg.com/getting-started/install)
 - Rust toolchain 1.89.0 (specified in `rust-toolchain.toml`)
-- Solana CLI
+- [Solana CLI](https://solana.com/docs/intro/installation)
 - [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) (for secrets management)
 
 ## Development
