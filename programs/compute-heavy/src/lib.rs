@@ -25,7 +25,7 @@ pub mod compute_heavy {
                 (accumulator >> 24) as u8,
             ];
 
-            hash_result = solana_program::hash::hash(&data).to_bytes();
+            hash_result = solana_sha256_hasher::hash(&data).to_bytes();
             accumulator = accumulator.wrapping_add(hash_result[0] as u64);
             accumulator = accumulator.wrapping_add(hash_result[31] as u64);
         }
@@ -60,7 +60,7 @@ pub mod compute_heavy {
                 ((accumulator >> 24) as u8),
             ];
 
-            hash_result = solana_program::hash::hash(&extended_data).to_bytes();
+            hash_result = solana_sha256_hasher::hash(&extended_data).to_bytes();
             accumulator = accumulator.wrapping_add(hash_result[15] as u64);
         }
 
@@ -88,7 +88,7 @@ pub mod compute_heavy {
                 (accumulator >> 56) as u8,
             ];
 
-            hash_result = solana_program::hash::hash(&final_data).to_bytes();
+            hash_result = solana_sha256_hasher::hash(&final_data).to_bytes();
             accumulator = accumulator.wrapping_add(hash_result[0] as u64);
         }
 
