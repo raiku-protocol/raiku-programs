@@ -100,4 +100,4 @@ pub mod compute_heavy {
 }
 
 #[derive(Accounts)]
-pub struct ComputeHeavy{}
+pub struct ComputeHeavy {}
