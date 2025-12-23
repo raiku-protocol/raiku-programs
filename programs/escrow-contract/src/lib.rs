@@ -101,7 +101,7 @@ pub struct Deposit<'info> {
 #[instruction(user_pubkey: Pubkey)]
 pub struct SettlePayment<'info> {
     /// Marketplace service authority - must match MARKETPLACE_SERVICE_AUTHORITY
-    #[account(mut)]
+    #[account()]
     pub marketplace_authority: Signer<'info>,
 
     /// User's vault PDA - must exist and have sufficient balance
