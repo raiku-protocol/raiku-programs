@@ -30,7 +30,7 @@ SHELL := bash
 # information, etc).
 ################################################################################
 
-.PHONY: help install \
+.PHONY: help install sync-secrets \
  		check-stable-toolchain check-nightly-toolchain \
  		check-cargo-sort check-unused-deps
 
@@ -51,6 +51,10 @@ setup: install # Set up the dev environment
 	@echo "Setting up git hooks..."
 	@chmod +x .githooks/*
 	@git config --local core.hooksPath .githooks/
+
+sync-secrets: # Sync secrets from GCloud to .env and target/deploy/
+	@chmod +x ./scripts/sync-secrets.sh
+	@./scripts/sync-secrets.sh
 
 check-stable-toolchain: # Check if the stable toolchain is installed
 	@if ! rustup toolchain list | grep -q stable; then \
