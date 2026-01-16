@@ -20,11 +20,12 @@ pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
 /// Currently the minimum is 1/100 of a SOL.
 pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
 
-/// The minimum amount of time (specified in slots) that a user must wait before closing their account.
-/// While the account is closing, settlements may occur, but no new deposits or bids may be placed.
+/// The minimum amount of time (specified in slots) that a user must wait before closing their
+/// account. While the account is closing, settlements may occur, but no new deposits or bids may be
+/// placed.
 // TODO: currently it's hardcoded to private devnet values
-// (i.e.: `marketplace.auction_hub.total_auction_duration` + `marketplace.auction_hub.lookahead_slots`)
-// https://github.com/raiku-protocol/ackermann/blob/c6621fd1cf7ae5854af0a935c64747a5cc2e30cd/crates/marketplace/etc/default.toml#L103
+// (i.e.: `marketplace.auction_hub.total_auction_duration` +
+// `marketplace.auction_hub.lookahead_slots`) https://github.com/raiku-protocol/ackermann/blob/c6621fd1cf7ae5854af0a935c64747a5cc2e30cd/crates/marketplace/etc/default.toml#L103
 pub const WITHDRAWAL_COOLDOWN_PERIOD: u64 = 100 + 150;
 
 #[program]
@@ -101,8 +102,8 @@ pub mod escrow_contract {
         require!(vault.closing_at.is_none(), ErrorCode::AlreadyClosing);
 
         // Calculate the closing slot based on the current slot
-        let closing_at = Clock::get().expect("Should be able to get the clock from onchain").slot
-            + WITHDRAWAL_COOLDOWN_PERIOD;
+        let closing_at = Clock::get().expect("Should be able to get the clock from onchain").slot +
+            WITHDRAWAL_COOLDOWN_PERIOD;
 
         // Update the Vault PDA to mark the account as closing
         vault.closing_at = Some(closing_at);
@@ -116,9 +117,7 @@ pub mod escrow_contract {
     /// funds in the vault are returned to the user and the vault PDA reaped.
     pub fn finalize_closure(ctx: Context<FinalizeClosure>) -> Result<()> {
         let vault = &mut ctx.accounts.user_vault;
-        let current_slot = Clock::get()
-            .expect("Should be able to get the clock from onchain")
-            .slot;
+        let current_slot = Clock::get().expect("Should be able to get the clock from onchain").slot;
 
         // Make sure the account is eligible for closing
         let Some(closing_at) = vault.closing_at else {
@@ -135,10 +134,8 @@ pub mod escrow_contract {
         let vault_lamports = vault_account_info.lamports();
 
         **vault_account_info.lamports.borrow_mut() = 0;
-        **user_account_info.lamports.borrow_mut() = user_account_info
-            .lamports()
-            .checked_add(vault_lamports)
-            .ok_or(ErrorCode::Overflow)?;
+        **user_account_info.lamports.borrow_mut() =
+            user_account_info.lamports().checked_add(vault_lamports).ok_or(ErrorCode::Overflow)?;
 
         msg!("Account closed, returned {} lamports to user", vault_lamports);
         Ok(())
