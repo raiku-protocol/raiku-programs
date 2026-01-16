@@ -5,7 +5,8 @@ import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
 
 // Must match WITHDRAWAL_COOLDOWN_PERIOD in the Rust contract
-const CLOSING_PERIOD = 250;
+// AUCTION_DURATION (100) + LOOKAHEAD_SLOTS (150) + CLOSURE_DETECTION_BUFFER (50)
+const CLOSING_PERIOD = 300;
 
 describe("escrow contract", () => {
   anchor.setProvider(anchor.AnchorProvider.env());

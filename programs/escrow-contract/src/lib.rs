@@ -26,7 +26,12 @@ pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
 // TODO: currently it's hardcoded to private devnet values
 // (i.e.: `marketplace.auction_hub.total_auction_duration` +
 // `marketplace.auction_hub.lookahead_slots`) https://github.com/raiku-protocol/ackermann/blob/c6621fd1cf7ae5854af0a935c64747a5cc2e30cd/crates/marketplace/etc/default.toml#L103
-pub const WITHDRAWAL_COOLDOWN_PERIOD: u64 = 100 + 150;
+const AUCTION_DURATION: u64 = 100;
+const LOOKAHEAD_SLOTS: u64 = 150;
+/// Buffer for off-chain service to detect closure via Geyser and stop accepting bids
+const CLOSURE_DETECTION_BUFFER: u64 = 50;
+pub const WITHDRAWAL_COOLDOWN_PERIOD: u64 =
+    AUCTION_DURATION + LOOKAHEAD_SLOTS + CLOSURE_DETECTION_BUFFER;
 
 #[program]
 pub mod escrow_contract {
