@@ -1,6 +1,6 @@
 use anchor_lang::{prelude::*, system_program, Discriminator};
 
-declare_id!("FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS");
+declare_id!("EcLKhm9R8u4iDvTCptdbMzyyVCtuSS7hAtvTY3KALdC5");
 
 /// The marketplace service authority - only this keypair can call settle_payment
 /// Update this address before deploying to production.
@@ -20,10 +20,12 @@ pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
 /// Currently the minimum is 1/100 of a SOL.
 pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
 
-//TODO determine the appropriate closing period. Should be longer than the auction period.
 /// The minimum amount of time (specified in slots) that a user must wait before closing their account.
 /// While the account is closing, settlements may occur, but no new deposits or bids may be placed.
-pub const CLOSING_PERIOD: u64 = 100;
+// TODO: currently it's hardcoded to private devnet values
+// (i.e.: `marketplace.auction_hub.total_auction_duration` + `marketplace.auction_hub.lookahead_slots`)
+// https://github.com/raiku-protocol/ackermann/blob/c6621fd1cf7ae5854af0a935c64747a5cc2e30cd/crates/marketplace/etc/default.toml#L103
+pub const WITHDRAWAL_COOLDOWN_PERIOD: u64 = 100 + 150;
 
 #[program]
 pub mod escrow_contract {
@@ -32,8 +34,6 @@ pub mod escrow_contract {
     /// Deposits SOL from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         require!(amount > MIN_DEPOSIT, ErrorCode::DepositBelowMinimum);
-        //TODO should we make sure that the account is not closing?
-        // It seems natural to do so, but perhaps isn't really necessary and costs on-chain compute.
 
         // Transfer SOL from user to vault
         let cpi_context = CpiContext::new(
@@ -48,6 +48,12 @@ pub mod escrow_contract {
         // Update the Vault PDA
         let vault = &mut ctx.accounts.user_vault;
         vault.owner = ctx.accounts.user.key();
+
+        // Cancel any pending closure - depositing signals intent to keep using the account
+        if vault.closing_at.is_some() {
+            vault.closing_at = None;
+            msg!("Cancelled pending account closure");
+        }
 
         msg!("Deposited {} SOL to vault", amount);
         Ok(())
@@ -94,7 +100,7 @@ pub mod escrow_contract {
 
         // Calculate the closing slot based on the current slot
         let closing_at = Clock::get().expect("Should be able to get the clock from onchain").slot
-            + CLOSING_PERIOD;
+            + WITHDRAWAL_COOLDOWN_PERIOD;
 
         // Update the Vault PDA to mark the account as closing
         vault.closing_at = Some(closing_at);
@@ -107,27 +113,32 @@ pub mod escrow_contract {
     /// closure passed the waiting period. Upon successful closure, all
     /// funds in the vault are returned to the user and the vault PDA reaped.
     pub fn finalize_closure(ctx: Context<FinalizeClosure>) -> Result<()> {
-        
         let vault = &mut ctx.accounts.user_vault;
-        let vault_account_info = vault.to_account_info();
-        let sol_deposited = **vault_account_info.lamports.borrow();
-
-        let user = &mut ctx.accounts.user;
-        let user_account_info = user.to_account_info();
-        let user_initial_balance = **user_account_info.lamports.borrow();
-
-        let current_slot = Clock::get().expect("Should be able to get the clock from onchain").slot; 
+        let current_slot = Clock::get()
+            .expect("Should be able to get the clock from onchain")
+            .slot;
 
         // Make sure the account is eligible for closing
-        let Some(closing_at) = vault.closing_at else { return Err(ErrorCode::ClosingNotInitiated.into()) };
-        require!(closing_at > current_slot, ErrorCode::UnripeForClosing);
+        let Some(closing_at) = vault.closing_at else {
+            return Err(ErrorCode::ClosingNotInitiated.into());
+        };
+        require!(current_slot >= closing_at, ErrorCode::UnripeForClosing);
 
-        // TODO figure out what happens to the rent exemption funds here.
-        // Give the funds back to the user
+        // Get account info for lamport manipulation
+        let vault_account_info = vault.to_account_info();
+        let user_account_info = ctx.accounts.user.to_account_info();
+
+        // Transfer all lamports (deposits + rent exemption) from vault to user.
+        // When lamports reach 0, Solana runtime garbage collects the account.
+        let vault_lamports = vault_account_info.lamports();
+
         **vault_account_info.lamports.borrow_mut() = 0;
-        **user_account_info.lamports.borrow_mut() = user_initial_balance + sol_deposited;
+        **user_account_info.lamports.borrow_mut() = user_account_info
+            .lamports()
+            .checked_add(vault_lamports)
+            .ok_or(ErrorCode::Overflow)?;
 
-        msg!{"Account Closed"}
+        msg!("Account closed, returned {} lamports to user", vault_lamports);
         Ok(())
     }
 }
@@ -155,7 +166,7 @@ pub struct Deposit<'info> {
 #[instruction(user_pubkey: Pubkey)]
 pub struct SettlePayment<'info> {
     /// Marketplace service authority - must match MARKETPLACE_SERVICE_AUTHORITY
-    #[account(mut)] //TODO, why is this account `mut`?
+    #[account()]
     pub marketplace_authority: Signer<'info>,
 
     /// User's vault PDA - must exist and have sufficient balance
@@ -220,10 +231,7 @@ pub struct UserVault {
     /// Owner of this vault
     pub owner: Pubkey,
 
-    //TODO consider renaming it to closable_at or similar because it does not
-    // automatically close, and may not be closed until much later.
-
-    /// Wether an account is in the process of being closed.
+    /// Whether an account is in the process of being closed.
     /// Normal active accounts will store `None`.
     ///
     /// Accounts that are being closed store a block (or slot?) number at which
