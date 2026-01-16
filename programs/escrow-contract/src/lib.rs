@@ -1,6 +1,6 @@
 use anchor_lang::{prelude::*, system_program, Discriminator};
 
-declare_id!("8kt7CKhTP9gpKDqJcUDjBW4e8hZtkkHTXepWtLyfPdWc");
+declare_id!("EcLKhm9R8u4iDvTCptdbMzyyVCtuSS7hAtvTY3KALdC5");
 
 /// The marketplace service authority - only this keypair can call settle_payment
 /// Update this address before deploying to production.
