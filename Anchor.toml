@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-escrow-contract = "EcLKhm9R8u4iDvTCptdbMzyyVCtuSS7hAtvTY3KALdC5"
+escrow-contract = "8kt7CKhTP9gpKDqJcUDjBW4e8hZtkkHTXepWtLyfPdWc"
 
 [registry]
 url = "https://api.apr.dev"
