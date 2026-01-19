@@ -4,6 +4,10 @@ import { Program } from "@coral-xyz/anchor";
 import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
 
+// Must match WITHDRAWAL_COOLDOWN_PERIOD in the Rust contract
+// AUCTION_DURATION (100) + LOOKAHEAD_SLOTS (150) + CLOSURE_DETECTION_BUFFER (50)
+const CLOSING_PERIOD = 300;
+
 describe("escrow contract", () => {
   anchor.setProvider(anchor.AnchorProvider.env());
 
@@ -19,7 +23,16 @@ describe("escrow contract", () => {
       [Buffer.from("user-vault"), user.toBuffer()],
       program.programId
     );
-  })
+  });
+
+  async function waitForSlot(targetSlot: number): Promise<void> {
+    let currentSlot = await provider.connection.getSlot();
+    while (currentSlot < targetSlot) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      currentSlot = await provider.connection.getSlot();
+    }
+  }
+
   function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
     const keypairJson = process.env.RAIKU_MARKETPLACE_SERVICE_KEYPAIR;
     if (!keypairJson) {
@@ -66,8 +79,8 @@ describe("escrow contract", () => {
       );
 
       // Fetch final balances and calculate rent exemption
-      const userfinalSol = await provider.connection.getBalance(user);
-      const vaultfinalSol = await provider.connection.getBalance(
+      const userFinalSol = await provider.connection.getBalance(user);
+      const vaultFinalSol = await provider.connection.getBalance(
         userVault
       );
       const vaultAccountInfo = await provider.connection.getAccountInfo(
@@ -81,13 +94,13 @@ describe("escrow contract", () => {
 
       // Check that the user's balance has decreased and the vault's balance has increased.
       assert.equal(
-        userfinalSol,
+        userFinalSol,
         userInitialSol - depositAmount - vaultRentExemption - fee,
         "User token balance should be reduced"
       );
 
       assert.equal(
-        vaultfinalSol,
+        vaultFinalSol,
         depositAmount + vaultRentExemption,
         "Vault token balance should match deposit amount"
       );
@@ -132,8 +145,6 @@ describe("escrow contract", () => {
         })
         .signers([marketplaceServiceKeypair])
         .rpc();
-
-      console.log("finished executing the call");
 
       // Record the final balances
       const vaultFinalSol = await provider.connection.getBalance(userVault);
@@ -229,6 +240,158 @@ describe("escrow contract", () => {
           "Should fail with ZeroSettlement error"
         );
       }
+    });
+  });
+
+  describe("initiate_closure", () => {
+
+    beforeEach(async () => {
+      // Deposit to ensure vault exists and any pending closure is cancelled
+      const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
+      await program.methods.deposit(depositAmount).rpc();
+    });
+
+    it("Successfully initiates account closure", async () => {
+
+      const vaultInitialSol = await provider.connection.getBalance(userVault);
+
+      // Execute the initiate_closure instruction, and record the slot
+      const txSig = await program.methods
+        .initiateClosure()
+        .rpc();
+      let confirmation = await provider.connection.confirmTransaction(txSig);
+      const slotProcessed = confirmation.context.slot;
+
+      // Record the final vault balance and slot
+      const vaultFinalSol = await provider.connection.getBalance(userVault);
+      const vaultData = await program.account.userVault.fetch(userVault);
+
+      // Assert: balance has not changed
+      assert.equal(
+        vaultFinalSol,
+        vaultInitialSol,
+        "Vault amount should not change"
+      );
+
+      // Assert: proper closing slot was stored
+      assert.equal(
+        vaultData.closingAt.toNumber(),
+        slotProcessed + CLOSING_PERIOD,
+        "Closing slot should be current slot plus cooldown period"
+      );
+    });
+
+    it("Fails when account is already marked for closure", async () => {
+      // Initiate closure once
+      const txSig = await program.methods
+        .initiateClosure()
+        .rpc();
+      await provider.connection.confirmTransaction(txSig);
+
+      // Second initiation should fail
+      try {
+        await program.methods
+          .initiateClosure()
+          .rpc();
+        assert.fail("Should have failed with AlreadyClosing");
+      } catch (err) {
+        assert.include(
+          err.message,
+          "AlreadyClosing",
+          "Should fail with AlreadyClosing error"
+        );
+      }
+    });
+  });
+
+  describe("finalize_closure", () => {
+    beforeEach(async () => {
+      // Deposit to ensure vault exists and any pending closure is cancelled
+      const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
+      await program.methods.deposit(depositAmount).rpc();
+    });
+
+    it("Successfully closes account and returns funds", async () => {
+      const userInitialSol = await provider.connection.getBalance(user);
+      const vaultInitialSol = await provider.connection.getBalance(userVault);
+
+      // Initiate closure
+      const txSig = await program.methods.initiateClosure().rpc();
+      const confirmation = await provider.connection.confirmTransaction(txSig);
+      const closingSlot = confirmation.context.slot + CLOSING_PERIOD;
+
+      // Wait for the cooldown period to pass
+      await waitForSlot(closingSlot);
+
+      // Finalize the closure
+      await program.methods.finalizeClosure().rpc();
+
+      // Verify vault account is closed (no longer exists)
+      const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
+      assert.isNull(vaultAccountInfo, "Vault account should be closed");
+
+      // Verify user got their funds back (minus transaction fees)
+      const userFinalSol = await provider.connection.getBalance(user);
+      assert.isAbove(
+        userFinalSol,
+        userInitialSol - 20000, // Allow for transaction fees
+        "User should have received funds back"
+      );
+    });
+
+    it("Fails when closure not initiated", async () => {
+      try {
+        await program.methods.finalizeClosure().rpc();
+        assert.fail("Should have failed with ClosingNotInitiated");
+      } catch (err) {
+        assert.include(
+          err.message,
+          "ClosingNotInitiated",
+          "Should fail with ClosingNotInitiated error"
+        );
+      }
+    });
+
+    it("Fails when cooldown period has not elapsed", async () => {
+      // Initiate closure
+      await program.methods.initiateClosure().rpc();
+
+      // Try to finalize immediately (before cooldown)
+      try {
+        await program.methods.finalizeClosure().rpc();
+        assert.fail("Should have failed with UnripeForClosing");
+      } catch (err) {
+        assert.include(
+          err.message,
+          "UnripeForClosing",
+          "Should fail with UnripeForClosing error"
+        );
+      }
+    });
+  });
+
+  describe("deposit cancels closure", () => {
+    before(async () => {
+      // Ensure vault exists
+      const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
+      await program.methods.deposit(depositAmount).rpc();
+    });
+
+    it("Deposit cancels pending closure", async () => {
+      // Initiate closure
+      await program.methods.initiateClosure().rpc();
+
+      // Verify closure is pending
+      let vaultData = await program.account.userVault.fetch(userVault);
+      assert.isNotNull(vaultData.closingAt, "Closure should be pending");
+
+      // Make a deposit
+      const depositAmount = new anchor.BN(50 * anchor.web3.LAMPORTS_PER_SOL);
+      await program.methods.deposit(depositAmount).rpc();
+
+      // Verify closure is cancelled
+      vaultData = await program.account.userVault.fetch(userVault);
+      assert.isNull(vaultData.closingAt, "Closure should be cancelled after deposit");
     });
   });
 });
