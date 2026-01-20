@@ -1,4 +1,7 @@
-use anchor_lang::{prelude::*, system_program, Discriminator};
+use anchor_lang::{
+    prelude::*, solana_program::sysvar::instructions as ix_sysvar, system_program, Discriminator,
+};
+use solana_sdk_ids::ed25519_program;
 
 declare_id!("4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK");
 
@@ -32,6 +35,15 @@ const LOOKAHEAD_SLOTS: u64 = 150;
 const CLOSURE_DETECTION_BUFFER: u64 = 50;
 pub const WITHDRAWAL_COOLDOWN_PERIOD: u64 =
     AUCTION_DURATION + LOOKAHEAD_SLOTS + CLOSURE_DETECTION_BUFFER;
+
+/// Number of slots a user signature remains valid (matches LOOKAHEAD_SLOTS)
+pub const SIGNATURE_EXPIRY_SLOTS: u64 = LOOKAHEAD_SLOTS;
+
+/// Message size for settle_payment_v2: slot(8) + cus(8) + price_per_cu(8) + nonce(4) = 28 bytes
+pub const SETTLE_V2_MESSAGE_LEN: usize = 28;
+
+/// Tolerance for future slot (clock skew protection)
+pub const MAX_FUTURE_SLOT_TOLERANCE: u64 = 5;
 
 #[program]
 pub mod escrow_contract {
@@ -145,6 +157,79 @@ pub mod escrow_contract {
         msg!("Account closed, returned {} lamports to user", vault_lamports);
         Ok(())
     }
+
+    /// Settles payment with dual authorization: marketplace authority + user's Ed25519 signature.
+    /// The user signs a message containing: slot || cus || price_per_cu || nonce (all
+    /// little-endian). Amount is calculated as cus * price_per_cu.
+    /// Only callable by the marketplace service authority.
+    pub fn settle_payment_v2(
+        ctx: Context<SettlePaymentV2>,
+        user_pubkey: Pubkey,
+        slot: u64,
+        cus: u64,
+        price_per_cu: u64,
+        nonce: u32,
+    ) -> Result<()> {
+        require!(
+            ctx.accounts.marketplace_authority.key() == MARKETPLACE_SERVICE_AUTHORITY,
+            ErrorCode::UnauthorizedMarketplace
+        );
+        let current_slot = Clock::get().expect("Should be able to get the clock").slot;
+        // Clock skew protection
+        require!(
+            slot <= current_slot.saturating_add(MAX_FUTURE_SLOT_TOLERANCE),
+            ErrorCode::SlotTooFarInFuture
+        );
+        require!(
+            slot.saturating_add(SIGNATURE_EXPIRY_SLOTS) >= current_slot,
+            ErrorCode::SignatureExpired
+        );
+
+        // Load and verify Ed25519 instruction (must be at index 0, before this instruction)
+        let ed25519_data =
+            verify_ed25519_instruction(&ctx.accounts.instruction_sysvar, 0, SETTLE_V2_MESSAGE_LEN)?;
+
+        require!(ed25519_data.signer_pubkey == user_pubkey, ErrorCode::SignerMismatch);
+        require!(
+            ed25519_data.signer_pubkey == ctx.accounts.user_vault.owner,
+            ErrorCode::SignerMismatch
+        );
+
+        let mut expected_message = Vec::with_capacity(SETTLE_V2_MESSAGE_LEN);
+        expected_message.extend_from_slice(&slot.to_le_bytes());
+        expected_message.extend_from_slice(&cus.to_le_bytes());
+        expected_message.extend_from_slice(&price_per_cu.to_le_bytes());
+        expected_message.extend_from_slice(&nonce.to_le_bytes());
+        require!(
+            ed25519_data.message == expected_message,
+            ErrorCode::InvalidEd25519InstructionData
+        );
+
+        let amount = cus.checked_mul(price_per_cu).ok_or(ErrorCode::Overflow)?;
+        require!(amount > 0, ErrorCode::ZeroSettlement);
+
+        let vault_account_info = ctx.accounts.user_vault.to_account_info();
+        let treasury_account_info = ctx.accounts.treasury_account.to_account_info();
+
+        let vault_lamports_initial = vault_account_info.lamports();
+        let treasury_lamports_initial = treasury_account_info.lamports();
+
+        **vault_account_info.lamports.borrow_mut() =
+            vault_lamports_initial.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
+        **treasury_account_info.lamports.borrow_mut() =
+            treasury_lamports_initial.checked_add(amount).ok_or(ErrorCode::Overflow)?;
+
+        msg!(
+            "Settled payment v2 of {} lamports from user {} (slot={}, cus={}, price_per_cu={}, nonce={})",
+            amount,
+            user_pubkey,
+            slot,
+            cus,
+            price_per_cu,
+            nonce
+        );
+        Ok(())
+    }
 }
 
 #[derive(Accounts)]
@@ -228,6 +313,39 @@ pub struct FinalizeClosure<'info> {
     pub user_vault: Account<'info, UserVault>,
 }
 
+#[derive(Accounts)]
+#[instruction(user_pubkey: Pubkey, slot: u64, cus: u64, price_per_cu: u64, nonce: u32)]
+pub struct SettlePaymentV2<'info> {
+    /// Marketplace service authority - must match MARKETPLACE_SERVICE_AUTHORITY
+    pub marketplace_authority: Signer<'info>,
+
+    /// User's vault PDA - must exist and have sufficient balance
+    #[account(
+        mut,
+        seeds = [b"user-vault", user_pubkey.as_ref()],
+        bump,
+        constraint = user_vault.owner == user_pubkey @ ErrorCode::InvalidVaultOwner
+    )]
+    pub user_vault: Account<'info, UserVault>,
+
+    /// Treasury account - destination of the transfer
+    /// CHECK: The address is checked against a specific whitelist, and is only used to receive
+    /// SOL.
+    #[account(
+        mut,
+        address = TREASURY_ACCOUNTS[0],
+    )]
+    pub treasury_account: AccountInfo<'info>,
+
+    /// Instructions sysvar for Ed25519 introspection
+    /// CHECK: This is the instructions sysvar, address is validated by constraint
+    #[account(address = ix_sysvar::ID)]
+    pub instruction_sysvar: AccountInfo<'info>,
+
+    /// The Solana System Program
+    pub system_program: Program<'info, System>,
+}
+
 /// Per-user vault account that tracks deposited SOL
 /// We store the owner account for simple indexing off-chain.
 #[account]
@@ -264,4 +382,90 @@ pub enum ErrorCode {
     ClosingNotInitiated,
     #[msg("Closing is initiated, but the waiting period has not yet elapsed")]
     UnripeForClosing,
+    #[msg("Invalid Ed25519 program ID")]
+    InvalidEd25519Program,
+    #[msg("Invalid Ed25519 instruction data")]
+    InvalidEd25519InstructionData,
+    #[msg("Ed25519 signer does not match vault owner")]
+    SignerMismatch,
+    #[msg("Signature has expired (slot too old)")]
+    SignatureExpired,
+    #[msg("Missing Ed25519 signature verification instruction")]
+    MissingEd25519Instruction,
+    #[msg("Slot is too far in the future")]
+    SlotTooFarInFuture,
+}
+
+/// Parsed Ed25519 instruction data
+struct Ed25519InstructionData {
+    pub signer_pubkey: Pubkey,
+    pub message: Vec<u8>,
+}
+
+/// Verifies Ed25519 instruction at given index, returns signer pubkey and message.
+///
+/// The Ed25519Program instruction data format is:
+/// - 1 byte: number of signatures
+/// - For each signature:
+///   - 2 bytes: signature offset
+///   - 2 bytes: signature instruction index
+///   - 2 bytes: public key offset
+///   - 2 bytes: public key instruction index
+///   - 2 bytes: message data offset
+///   - 2 bytes: message data size
+///   - 2 bytes: message instruction index
+/// - Followed by: signature (64 bytes), pubkey (32 bytes), message (variable)
+/// <https://github.com/GuidoDipietro/solana-ed25519-secp256k1-sig-verification/blob/master/programs/solana-ed25519-sig-verification/src/utils/ed25519.rs>
+fn verify_ed25519_instruction(
+    ix_sysvar: &AccountInfo,
+    expected_ix_index: usize,
+    expected_message_len: usize,
+) -> Result<Ed25519InstructionData> {
+    // Load the instruction at the expected index
+    let ix =
+        ix_sysvar::load_instruction_at_checked(expected_ix_index, ix_sysvar).map_err(|_| {
+            msg!("Failed to load instruction at index {}", expected_ix_index);
+            ErrorCode::MissingEd25519Instruction
+        })?;
+
+    // Verify it's the Ed25519 program
+    require!(ix.program_id == ed25519_program::id(), ErrorCode::InvalidEd25519Program);
+
+    let ix_data = &ix.data;
+
+    // Need at least: 1 (num_sigs) + 14 (offsets for 1 sig) + 64 (sig) + 32 (pubkey) + message_len
+    let min_len = 1 + 14 + 64 + 32 + expected_message_len;
+    require!(ix_data.len() >= min_len, ErrorCode::InvalidEd25519InstructionData);
+
+    // First byte is number of signatures (should be 1)
+    let num_signatures = ix_data[0];
+    require!(num_signatures == 1, ErrorCode::InvalidEd25519InstructionData);
+
+    // Parse offsets (little-endian u16 values starting at byte 2)
+    // Layout after num_signatures (1 byte) and padding (1 byte):
+    // signature_offset (2), signature_ix_idx (2), pubkey_offset (2), pubkey_ix_idx (2),
+    // message_offset (2), message_size (2), message_ix_idx (2)
+    let signature_offset = u16::from_le_bytes([ix_data[2], ix_data[3]]) as usize;
+    let pubkey_offset = u16::from_le_bytes([ix_data[6], ix_data[7]]) as usize;
+    let message_offset = u16::from_le_bytes([ix_data[10], ix_data[11]]) as usize;
+    let message_size = u16::from_le_bytes([ix_data[12], ix_data[13]]) as usize;
+
+    // Validate offsets and sizes
+    require!(signature_offset + 64 <= ix_data.len(), ErrorCode::InvalidEd25519InstructionData);
+    require!(pubkey_offset + 32 <= ix_data.len(), ErrorCode::InvalidEd25519InstructionData);
+    require!(
+        message_offset + message_size <= ix_data.len(),
+        ErrorCode::InvalidEd25519InstructionData
+    );
+    require!(message_size == expected_message_len, ErrorCode::InvalidEd25519InstructionData);
+
+    // Extract pubkey and message
+    let pubkey_bytes: [u8; 32] = ix_data[pubkey_offset..pubkey_offset + 32]
+        .try_into()
+        .map_err(|_| ErrorCode::InvalidEd25519InstructionData)?;
+    let signer_pubkey = Pubkey::from(pubkey_bytes);
+
+    let message = ix_data[message_offset..message_offset + message_size].to_vec();
+
+    Ok(Ed25519InstructionData { signer_pubkey, message })
 }

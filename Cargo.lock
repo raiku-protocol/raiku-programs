@@ -472,6 +472,7 @@ name = "escrow-contract"
 version = "0.1.0"
 dependencies = [
  "anchor-lang",
+ "solana-sdk-ids",
 ]
 
 [[package]]
