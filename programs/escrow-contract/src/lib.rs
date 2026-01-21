@@ -1,6 +1,7 @@
 use anchor_lang::{
     prelude::*, solana_program::sysvar::instructions as ix_sysvar, system_program, Discriminator,
 };
+use bytemuck::{Pod, Zeroable};
 use solana_sdk_ids::ed25519_program;
 
 declare_id!("4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK");
@@ -402,20 +403,47 @@ struct Ed25519InstructionData {
     pub message: Vec<u8>,
 }
 
+/// Ed25519 signature verification offsets as stored in the Ed25519Program instruction data.
+/// Uses bytemuck for zero-copy parsing directly from instruction bytes.
+///
+/// Layout (14 bytes total):
+/// - signature_offset: u16 - offset to 64-byte signature
+/// - signature_instruction_index: u16 - instruction index containing signature
+/// - public_key_offset: u16 - offset to 32-byte public key
+/// - public_key_instruction_index: u16 - instruction index containing public key
+/// - message_data_offset: u16 - offset to message bytes
+/// - message_data_size: u16 - length of message
+/// - message_instruction_index: u16 - instruction index containing message
+#[derive(Debug, Clone, Copy, Zeroable, Pod)]
+#[repr(C)]
+pub struct Ed25519SignatureOffsets {
+    pub signature_offset: u16,
+    pub signature_instruction_index: u16,
+    pub public_key_offset: u16,
+    pub public_key_instruction_index: u16,
+    pub message_data_offset: u16,
+    pub message_data_size: u16,
+    pub message_instruction_index: u16,
+}
+
+/// Size of the Ed25519SignatureOffsets struct (14 bytes)
+const ED25519_SIGNATURE_OFFSETS_SIZE: usize = std::mem::size_of::<Ed25519SignatureOffsets>();
+/// Ed25519 signature size in bytes
+const ED25519_SIGNATURE_SIZE: usize = 64;
+/// Ed25519 public key size in bytes
+const ED25519_PUBKEY_SIZE: usize = 32;
+/// Offset where signature offsets begin (after num_signatures byte and padding byte)
+const ED25519_OFFSETS_START: usize = 2;
+
 /// Verifies Ed25519 instruction at given index, returns signer pubkey and message.
 ///
 /// The Ed25519Program instruction data format is:
 /// - 1 byte: number of signatures
-/// - For each signature:
-///   - 2 bytes: signature offset
-///   - 2 bytes: signature instruction index
-///   - 2 bytes: public key offset
-///   - 2 bytes: public key instruction index
-///   - 2 bytes: message data offset
-///   - 2 bytes: message data size
-///   - 2 bytes: message instruction index
+/// - 1 byte: padding
+/// - For each signature: Ed25519SignatureOffsets (14 bytes)
 /// - Followed by: signature (64 bytes), pubkey (32 bytes), message (variable)
-/// <https://github.com/GuidoDipietro/solana-ed25519-secp256k1-sig-verification/blob/master/programs/solana-ed25519-sig-verification/src/utils/ed25519.rs>
+///
+/// Reference: <https://github.com/drift-labs/protocol-v2/blob/master/programs/drift/src/validation/sig_verification.rs>
 fn verify_ed25519_instruction(
     ix_sysvar: &AccountInfo,
     expected_ix_index: usize,
@@ -433,26 +461,38 @@ fn verify_ed25519_instruction(
 
     let ix_data = &ix.data;
 
-    // Need at least: 1 (num_sigs) + 14 (offsets for 1 sig) + 64 (sig) + 32 (pubkey) + message_len
-    let min_len = 1 + 14 + 64 + 32 + expected_message_len;
+    // Minimum length: num_sigs(1) + padding(1) + offsets(14) + sig(64) + pubkey(32) + message
+    let min_len = ED25519_OFFSETS_START +
+        ED25519_SIGNATURE_OFFSETS_SIZE +
+        ED25519_SIGNATURE_SIZE +
+        ED25519_PUBKEY_SIZE +
+        expected_message_len;
     require!(ix_data.len() >= min_len, ErrorCode::InvalidEd25519InstructionData);
 
     // First byte is number of signatures (should be 1)
     let num_signatures = ix_data[0];
     require!(num_signatures == 1, ErrorCode::InvalidEd25519InstructionData);
 
-    // Parse offsets (little-endian u16 values starting at byte 2)
-    // Layout after num_signatures (1 byte) and padding (1 byte):
-    // signature_offset (2), signature_ix_idx (2), pubkey_offset (2), pubkey_ix_idx (2),
-    // message_offset (2), message_size (2), message_ix_idx (2)
-    let signature_offset = u16::from_le_bytes([ix_data[2], ix_data[3]]) as usize;
-    let pubkey_offset = u16::from_le_bytes([ix_data[6], ix_data[7]]) as usize;
-    let message_offset = u16::from_le_bytes([ix_data[10], ix_data[11]]) as usize;
-    let message_size = u16::from_le_bytes([ix_data[12], ix_data[13]]) as usize;
+    // Parse offsets using bytemuck zero-copy cast
+    let offsets_end = ED25519_OFFSETS_START + ED25519_SIGNATURE_OFFSETS_SIZE;
+    let offsets: &Ed25519SignatureOffsets =
+        bytemuck::try_from_bytes(&ix_data[ED25519_OFFSETS_START..offsets_end])
+            .map_err(|_| ErrorCode::InvalidEd25519InstructionData)?;
+
+    let signature_offset = offsets.signature_offset as usize;
+    let pubkey_offset = offsets.public_key_offset as usize;
+    let message_offset = offsets.message_data_offset as usize;
+    let message_size = offsets.message_data_size as usize;
 
     // Validate offsets and sizes
-    require!(signature_offset + 64 <= ix_data.len(), ErrorCode::InvalidEd25519InstructionData);
-    require!(pubkey_offset + 32 <= ix_data.len(), ErrorCode::InvalidEd25519InstructionData);
+    require!(
+        signature_offset + ED25519_SIGNATURE_SIZE <= ix_data.len(),
+        ErrorCode::InvalidEd25519InstructionData
+    );
+    require!(
+        pubkey_offset + ED25519_PUBKEY_SIZE <= ix_data.len(),
+        ErrorCode::InvalidEd25519InstructionData
+    );
     require!(
         message_offset + message_size <= ix_data.len(),
         ErrorCode::InvalidEd25519InstructionData
@@ -460,7 +500,7 @@ fn verify_ed25519_instruction(
     require!(message_size == expected_message_len, ErrorCode::InvalidEd25519InstructionData);
 
     // Extract pubkey and message
-    let pubkey_bytes: [u8; 32] = ix_data[pubkey_offset..pubkey_offset + 32]
+    let pubkey_bytes: [u8; 32] = ix_data[pubkey_offset..pubkey_offset + ED25519_PUBKEY_SIZE]
         .try_into()
         .map_err(|_| ErrorCode::InvalidEd25519InstructionData)?;
     let signer_pubkey = Pubkey::from(pubkey_bytes);
