@@ -430,7 +430,7 @@ describe("escrow contract", () => {
     ) {
       // @noble/ed25519 expects only the 32-byte private key (first half of secretKey)
       const privateKey = keypair.secretKey.slice(0, 32);
-      const signature = await ed.signAsync(message, privateKey);
+      const signature = await ed.sign(message, privateKey);
       return Ed25519Program.createInstructionWithPublicKey({
         publicKey: keypair.publicKey.toBytes(),
         message: message,
