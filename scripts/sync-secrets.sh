@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -e
 
 # Syncs secrets from Google Cloud Secret Manager to local .env and target/deploy/
