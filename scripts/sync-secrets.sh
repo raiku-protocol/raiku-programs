@@ -51,10 +51,14 @@ fetch_secret() {
 echo ""
 echo "=== Syncing Secrets ==="
 
-# Program keypair
+# Program keypairs
 value=$(fetch_secret "devnet-programs-escrow-contract-keypair")
 echo "$value" > target/deploy/escrow_contract-keypair.json
 echo -e "${GREEN}✓ escrow_contract-keypair.json${NC}"
+
+value=$(fetch_secret "devnet-programs-tip-payment-keypair")
+echo "$value" > target/deploy/tip_payment-keypair.json
+echo -e "${GREEN}✓ tip_payment-keypair.json${NC}"
 
 # .env file
 cat > .env << 'EOF'

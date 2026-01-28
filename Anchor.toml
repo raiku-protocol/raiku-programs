@@ -7,6 +7,7 @@ skip-lint = false
 
 [programs.localnet]
 escrow-contract = "4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK"
+tip-payment = "BYP17pbEySWsmZAda9aSPhKVkPNRys6yb3FQc4EUYhdH"
 
 [registry]
 url = "https://api.apr.dev"
