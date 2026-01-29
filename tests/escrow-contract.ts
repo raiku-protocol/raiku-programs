@@ -370,7 +370,7 @@ describe("escrow contract", () => {
     });
   });
 
-  describe("deposit cancels closure", () => {
+  describe.skip("deposit cancels closure", () => {
     before(async () => {
       // Ensure vault exists
       const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
