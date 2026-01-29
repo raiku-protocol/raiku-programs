@@ -600,6 +600,9 @@ fn is_program(account: &AccountInfo) -> bool {
         || *account.key == native_loader::id()
         // can remove once feature enable_secp256r1_precompile gets activated
         || *account.key == secp256r1_program::id()
+        // can remove when SIMD-0162 is activated
+        // https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0162-remove-accounts-executable-flag-checks.md
+        || account.executable
 }
 
 #[inline(always)]
