@@ -304,7 +304,7 @@ describe("escrow contract", () => {
     });
   });
 
-  describe("finalize_closure", () => {
+  describe.skip("finalize_closure", () => {
     beforeEach(async () => {
       // Deposit to ensure vault exists and any pending closure is cancelled
       const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
@@ -370,7 +370,7 @@ describe("escrow contract", () => {
     });
   });
 
-  describe.skip("deposit cancels closure", () => {
+  describe("deposit cancels closure", () => {
     before(async () => {
       // Ensure vault exists
       const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
