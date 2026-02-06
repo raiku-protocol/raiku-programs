@@ -2,15 +2,21 @@ use anchor_lang::{prelude::*, system_program, Discriminator};
 
 declare_id!("4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK");
 
-/// The marketplace service authority - only this keypair can call settle_payment
-/// Update this address before deploying to production.
-pub const MARKETPLACE_SERVICE_AUTHORITY: Pubkey =
-    Pubkey::from_str_const("7KBjjHSk8c92HHckyVH3Hq4bD5UwgB8t8TkoFSZkchjE");
+/// Tip Payment Program ID - used to verify destination accounts are valid tip PDAs
+pub const TIP_PAYMENT_PROGRAM_ID: Pubkey =
+    Pubkey::from_str_const("BYP17pbEySWsmZAda9aSPhKVkPNRys6yb3FQc4EUYhdH");
 
-/// Treasury token account for receiving settled payments.
-/// Update this address before deploying to production.
-pub const TREASURY_ACCOUNTS: [Pubkey; 1] =
-    [Pubkey::from_str_const("BMLq2CbpEX8GtuiDVspUFKV3nqgppvpdzCSVu5ie3L5a")];
+/// Seeds for the 8 tip payment account PDAs
+pub const TIP_ACCOUNT_SEEDS: [&[u8]; 8] = [
+    b"TIP_ACCOUNT_0",
+    b"TIP_ACCOUNT_1",
+    b"TIP_ACCOUNT_2",
+    b"TIP_ACCOUNT_3",
+    b"TIP_ACCOUNT_4",
+    b"TIP_ACCOUNT_5",
+    b"TIP_ACCOUNT_6",
+    b"TIP_ACCOUNT_7",
+];
 
 /// The number of lamports in a single SOL.
 /// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
@@ -32,6 +38,17 @@ const LOOKAHEAD_SLOTS: u64 = 150;
 const CLOSURE_DETECTION_BUFFER: u64 = 50;
 pub const WITHDRAWAL_COOLDOWN_PERIOD: u64 =
     AUCTION_DURATION + LOOKAHEAD_SLOTS + CLOSURE_DETECTION_BUFFER;
+
+/// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
+fn is_valid_tip_payment_pda(account_key: &Pubkey) -> bool {
+    for seed in TIP_ACCOUNT_SEEDS.iter() {
+        let (derived_pda, _bump) = Pubkey::find_program_address(&[*seed], &TIP_PAYMENT_PROGRAM_ID);
+        if derived_pda == *account_key {
+            return true;
+        }
+    }
+    false
+}
 
 #[program]
 pub mod escrow_contract {
@@ -65,35 +82,41 @@ pub mod escrow_contract {
         Ok(())
     }
 
-    /// Settles payment by deducting from user's vault and transferring to treasury
-    /// Only callable by the marketplace service authority
+    /// Settles payment by transferring SOL from user's vault to a tip-payment PDA
+    /// User initiates the transaction - no marketplace authority required
     pub fn settle_payment(
         ctx: Context<SettlePayment>,
-        user_pubkey: Pubkey,
+        _slot: u64,  // For transaction uniqueness
+        _nonce: u64, // For transaction uniqueness
         amount: u64,
     ) -> Result<()> {
-        require!(
-            ctx.accounts.marketplace_authority.key() == MARKETPLACE_SERVICE_AUTHORITY,
-            ErrorCode::UnauthorizedMarketplace
-        );
         require!(amount > 0, ErrorCode::ZeroSettlement);
 
-        // Transfer tokens from vault to treasury using PDA signer.
+        // Verify the destination is a valid tip-payment PDA
+        let tip_account_key = ctx.accounts.tip_account.key();
+        require!(is_valid_tip_payment_pda(&tip_account_key), ErrorCode::InvalidTipAccount);
+
+        // Transfer lamports from vault to tip account
         // We can't make a transfer by calling the system program, because the PDA
         // is owned by this escrow program. So instead we mutate the `lamports` fields.
         // https://stackoverflow.com/a/73609513 I haven't seen anything more idiomatic
         let vault_account_info = ctx.accounts.user_vault.to_account_info();
-        let treasury_account_info = ctx.accounts.treasury_account.to_account_info();
+        let tip_account_info = ctx.accounts.tip_account.to_account_info();
 
-        let vault_lamports_initial = vault_account_info.lamports();
-        let treasury_lamports_initial = treasury_account_info.lamports();
+        let vault_lamports = vault_account_info.lamports();
+        let tip_lamports = tip_account_info.lamports();
 
         **vault_account_info.lamports.borrow_mut() =
-            vault_lamports_initial.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
-        **treasury_account_info.lamports.borrow_mut() =
-            treasury_lamports_initial.checked_add(amount).ok_or(ErrorCode::Overflow)?;
+            vault_lamports.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
+        **tip_account_info.lamports.borrow_mut() =
+            tip_lamports.checked_add(amount).ok_or(ErrorCode::Overflow)?;
 
-        msg!("Settled payment of {} SOL from user {} to treasury", amount, user_pubkey);
+        msg!(
+            "Settled {} lamports from user {} to tip account {}",
+            amount,
+            ctx.accounts.user.key(),
+            tip_account_key
+        );
         Ok(())
     }
 
@@ -167,30 +190,23 @@ pub struct Deposit<'info> {
 }
 
 #[derive(Accounts)]
-#[instruction(user_pubkey: Pubkey)]
 pub struct SettlePayment<'info> {
-    /// Marketplace service authority - must match MARKETPLACE_SERVICE_AUTHORITY
-    #[account()]
-    pub marketplace_authority: Signer<'info>,
+    /// User who owns the vault and initiates the settlement
+    pub user: Signer<'info>,
 
-    /// User's vault PDA - must exist and have sufficient balance
+    /// User's vault PDA - derived from the user signer
     #[account(
         mut,
-        seeds = [b"user-vault", user_pubkey.as_ref()],
+        seeds = [b"user-vault", user.key().as_ref()],
         bump,
-        constraint = user_vault.owner == user_pubkey @ ErrorCode::InvalidVaultOwner
+        constraint = user_vault.owner == user.key() @ ErrorCode::InvalidVaultOwner
     )]
     pub user_vault: Account<'info, UserVault>,
 
-    /// Treasury account - destination of the transfer
-    /// Validated against TREASURY_ACCOUNTS[0]
-    /// CHECK: The address is checked against a specific whitelist, and is only used to receive
-    /// SOL.
-    #[account(
-        mut,
-        address = TREASURY_ACCOUNTS[0],
-    )]
-    pub treasury_account: AccountInfo<'info>,
+    /// Tip payment account - must be one of the 8 valid tip-payment PDAs
+    /// CHECK: Verified against derived tip-payment PDAs in instruction logic
+    #[account(mut)]
+    pub tip_account: AccountInfo<'info>,
 
     /// The Solana System Program
     pub system_program: Program<'info, System>,
@@ -250,8 +266,8 @@ pub enum ErrorCode {
     DepositBelowMinimum,
     #[msg("Arithmetic overflow")]
     Overflow,
-    #[msg("Unauthorized: only marketplace service can call this instruction")]
-    UnauthorizedMarketplace,
+    #[msg("Invalid tip account: destination must be a valid tip-payment PDA")]
+    InvalidTipAccount,
     #[msg("Insufficient balance in vault")]
     InsufficientBalance,
     #[msg("Vault owner does not match expected user")]
