@@ -8,6 +8,32 @@ import { assert } from "chai";
 // AUCTION_DURATION (100) + LOOKAHEAD_SLOTS (150) + CLOSURE_DETECTION_BUFFER (50)
 const CLOSING_PERIOD = 300;
 
+// Tip Payment Program ID - must match the constant in lib.rs
+const TIP_PAYMENT_PROGRAM_ID = new anchor.web3.PublicKey(
+  "BYP17pbEySWsmZAda9aSPhKVkPNRys6yb3FQc4EUYhdH"
+);
+
+// Derive all 8 tip payment PDAs
+function deriveTipPaymentPDAs(): anchor.web3.PublicKey[] {
+  const seeds = [
+    "TIP_ACCOUNT_0",
+    "TIP_ACCOUNT_1",
+    "TIP_ACCOUNT_2",
+    "TIP_ACCOUNT_3",
+    "TIP_ACCOUNT_4",
+    "TIP_ACCOUNT_5",
+    "TIP_ACCOUNT_6",
+    "TIP_ACCOUNT_7",
+  ];
+  return seeds.map((seed) => {
+    const [pda] = anchor.web3.PublicKey.findProgramAddressSync(
+      [Buffer.from(seed)],
+      TIP_PAYMENT_PROGRAM_ID
+    );
+    return pda;
+  });
+}
+
 describe("escrow contract", () => {
   anchor.setProvider(anchor.AnchorProvider.env());
 
@@ -31,34 +57,6 @@ describe("escrow contract", () => {
       await new Promise((resolve) => setTimeout(resolve, 400));
       currentSlot = await provider.connection.getSlot();
     }
-  }
-
-  function loadMarketplaceServiceKeypair(): anchor.web3.Keypair {
-    const keypairJson = process.env.RAIKU_MARKETPLACE_SERVICE_KEYPAIR;
-    if (!keypairJson) {
-      throw new Error(
-        "RAIKU_MARKETPLACE_SERVICE_KEYPAIR environment variable not set"
-      );
-    }
-    return anchor.web3.Keypair.fromSecretKey(
-      new Uint8Array(JSON.parse(keypairJson))
-    );
-  }
-
-  function loadTreasuryKeypairs(): anchor.web3.Keypair[] {
-    const treasuryKeypairsJson = process.env.RAIKU_TREASURY_KEYPAIRS;
-    if (!treasuryKeypairsJson) {
-      throw new Error("RAIKU_TREASURY_KEYPAIRS environment variable not set");
-    }
-    const keypairs = JSON.parse(treasuryKeypairsJson);
-    if (!Array.isArray(keypairs) || keypairs.length !== 1) {
-      throw new Error(
-        "RAIKU_TREASURY_KEYPAIRS must be an array of 1 keypair array"
-      );
-    }
-    return keypairs.map((kp: number[]) =>
-      anchor.web3.Keypair.fromSecretKey(new Uint8Array(kp))
-    );
   }
 
   describe("deposit", () => {
@@ -108,90 +106,109 @@ describe("escrow contract", () => {
   });
 
   describe("settle_payment", () => {
-    let treasuryAccounts: anchor.web3.PublicKey[];
-    let marketplaceServiceKeypair: anchor.web3.Keypair;
+    let tipAccounts: anchor.web3.PublicKey[];
 
     before(async () => {
-      marketplaceServiceKeypair = loadMarketplaceServiceKeypair();
-      treasuryAccounts = loadTreasuryKeypairs().map((kp) => kp.publicKey);
-
-      // Airdrop SOL to marketplace service for transaction fees
-      const airdropSig = await provider.connection.requestAirdrop(
-        marketplaceServiceKeypair.publicKey,
-        2 * anchor.web3.LAMPORTS_PER_SOL
-      );
-      await provider.connection.confirmTransaction(airdropSig);
+      tipAccounts = deriveTipPaymentPDAs();
 
       // Initialize vault with a deposit from the user
       const depositAmount = new anchor.BN(5000 * 10 ** 9);
       await program.methods.deposit(depositAmount).rpc();
     });
 
-    it("Successfully settles payment to treasury", async () => {
+    it("Successfully settles payment to tip account", async () => {
       const settleAmount = 1_000 * anchor.web3.LAMPORTS_PER_SOL;
+      const tipAccount = tipAccounts[0];
 
       // Record the initial balances
       const vaultInitialSol = await provider.connection.getBalance(userVault);
-      const treasuryInitialSol = await provider.connection.getBalance(
-        treasuryAccounts[0]
-      );
+      const tipInitialSol = await provider.connection.getBalance(tipAccount);
 
-      // Execute the settle_payment instruction
+      // Execute the settle_payment instruction (slot=1, nonce=1 for uniqueness)
       await program.methods
-        .settlePayment(user, new anchor.BN(settleAmount))
+        .settlePayment(
+          new anchor.BN(1),
+          new anchor.BN(1),
+          new anchor.BN(settleAmount)
+        )
         .accounts({
-          marketplaceAuthority: marketplaceServiceKeypair.publicKey,
-          treasuryAccount: treasuryAccounts[0],
+          tipAccount: tipAccount,
         })
-        .signers([marketplaceServiceKeypair])
         .rpc();
 
       // Record the final balances
       const vaultFinalSol = await provider.connection.getBalance(userVault);
-      const treasuryFinalSol = await provider.connection.getBalance(
-        treasuryAccounts[0]
-      );
+      const tipFinalSol = await provider.connection.getBalance(tipAccount);
 
       // Assertions
       assert.equal(
         vaultFinalSol,
         vaultInitialSol - settleAmount,
-        "Vault deposited_amount should be reduced"
+        "Vault balance should be reduced"
       );
 
       assert.equal(
-        treasuryFinalSol,
-        treasuryInitialSol + settleAmount,
-        "Treasury token balance should increase"
+        tipFinalSol,
+        tipInitialSol + settleAmount,
+        "Tip account balance should increase"
       );
     });
 
-    it("Fails when called by unauthorized account", async () => {
-      const unauthorizedKeypair = anchor.web3.Keypair.generate();
+    it("Successfully settles to different tip accounts", async () => {
+      const settleAmount = 100 * anchor.web3.LAMPORTS_PER_SOL;
 
-      const airdropSig = await provider.connection.requestAirdrop(
-        unauthorizedKeypair.publicKey,
-        anchor.web3.LAMPORTS_PER_SOL
+      // Test settling to tip account index 3
+      const tipAccount = tipAccounts[3];
+      const vaultInitialSol = await provider.connection.getBalance(userVault);
+      const tipInitialSol = await provider.connection.getBalance(tipAccount);
+
+      await program.methods
+        .settlePayment(
+          new anchor.BN(2),
+          new anchor.BN(1),
+          new anchor.BN(settleAmount)
+        )
+        .accounts({
+          tipAccount: tipAccount,
+        })
+        .rpc();
+
+      const vaultFinalSol = await provider.connection.getBalance(userVault);
+      const tipFinalSol = await provider.connection.getBalance(tipAccount);
+
+      assert.equal(
+        vaultFinalSol,
+        vaultInitialSol - settleAmount,
+        "Vault balance should be reduced"
       );
-      await provider.connection.confirmTransaction(airdropSig);
+      assert.equal(
+        tipFinalSol,
+        tipInitialSol + settleAmount,
+        "Tip account balance should increase"
+      );
+    });
 
+    it("Fails with invalid tip account", async () => {
+      const invalidTipAccount = anchor.web3.Keypair.generate().publicKey;
       const settleAmount = 100 * anchor.web3.LAMPORTS_PER_SOL;
 
       try {
         await program.methods
-          .settlePayment(user, new anchor.BN(settleAmount))
+          .settlePayment(
+            new anchor.BN(3),
+            new anchor.BN(1),
+            new anchor.BN(settleAmount)
+          )
           .accounts({
-            marketplaceAuthority: unauthorizedKeypair.publicKey,
-            treasuryAccount: treasuryAccounts[0],
+            tipAccount: invalidTipAccount,
           })
-          .signers([unauthorizedKeypair])
           .rpc();
-        assert.fail("Should have failed with unauthorized error");
+        assert.fail("Should have failed with InvalidTipAccount error");
       } catch (err) {
         assert.include(
           err.message,
-          "UnauthorizedMarketplace",
-          "Should fail with UnauthorizedMarketplace error"
+          "InvalidTipAccount",
+          "Should fail with InvalidTipAccount error"
         );
       }
     });
@@ -203,12 +220,14 @@ describe("escrow contract", () => {
 
       try {
         await program.methods
-          .settlePayment(user, new anchor.BN(excessiveAmount))
+          .settlePayment(
+            new anchor.BN(4),
+            new anchor.BN(1),
+            new anchor.BN(excessiveAmount)
+          )
           .accounts({
-            marketplaceAuthority: marketplaceServiceKeypair.publicKey,
-            treasuryAccount: treasuryAccounts[0],
+            tipAccount: tipAccounts[0],
           })
-          .signers([marketplaceServiceKeypair])
           .rpc();
         assert.fail("Should have failed with insufficient balance error");
       } catch (err) {
@@ -225,12 +244,10 @@ describe("escrow contract", () => {
 
       try {
         await program.methods
-          .settlePayment(user, zeroAmount)
+          .settlePayment(new anchor.BN(5), new anchor.BN(1), zeroAmount)
           .accounts({
-            marketplaceAuthority: marketplaceServiceKeypair.publicKey,
-            treasuryAccount: treasuryAccounts[0],
+            tipAccount: tipAccounts[0],
           })
-          .signers([marketplaceServiceKeypair])
           .rpc();
         assert.fail("Should have failed with ZeroSettlement error");
       } catch (err) {
@@ -240,6 +257,46 @@ describe("escrow contract", () => {
           "Should fail with ZeroSettlement error"
         );
       }
+    });
+
+    it("Works with different slot/nonce values for uniqueness", async () => {
+      const settleAmount = 50 * anchor.web3.LAMPORTS_PER_SOL;
+      const tipAccount = tipAccounts[0];
+
+      // First settlement
+      const vaultInitial1 = await provider.connection.getBalance(userVault);
+      await program.methods
+        .settlePayment(
+          new anchor.BN(100),
+          new anchor.BN(1),
+          new anchor.BN(settleAmount)
+        )
+        .accounts({
+          tipAccount: tipAccount,
+        })
+        .rpc();
+
+      // Second settlement with different slot/nonce
+      const vaultInitial2 = await provider.connection.getBalance(userVault);
+      await program.methods
+        .settlePayment(
+          new anchor.BN(100),
+          new anchor.BN(2),
+          new anchor.BN(settleAmount)
+        )
+        .accounts({
+          tipAccount: tipAccount,
+        })
+        .rpc();
+
+      const vaultFinal = await provider.connection.getBalance(userVault);
+
+      // Both settlements should have succeeded
+      assert.equal(
+        vaultFinal,
+        vaultInitial1 - 2 * settleAmount,
+        "Both settlements should reduce vault balance"
+      );
     });
   });
 
