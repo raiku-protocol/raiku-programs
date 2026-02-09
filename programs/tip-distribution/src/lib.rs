@@ -17,14 +17,12 @@ pub mod tip_distribution {
         expired_funds_account: Pubkey,
         num_epochs_valid: u64,
         max_validator_commission_bps: u16,
-        bump: u8,
     ) -> Result<()> {
         let cfg = &mut ctx.accounts.config;
         cfg.authority = authority;
         cfg.expired_funds_account = expired_funds_account;
         cfg.num_epochs_valid = num_epochs_valid;
         cfg.max_validator_commission_bps = max_validator_commission_bps;
-        cfg.bump = bump;
         cfg.validate()?;
 
         Ok(())
