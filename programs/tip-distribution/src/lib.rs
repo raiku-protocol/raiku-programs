@@ -63,7 +63,7 @@ pub struct Initialize<'info> {
         seeds = [Config::SEED],
         bump,
         payer = initializer,
-        space = 8 + Config::INIT_SPACE,
+        space = Config::DISCRIMINATOR.len() + Config::INIT_SPACE,
         rent_exempt = enforce
     )]
     pub config: Account<'info, Config>,
