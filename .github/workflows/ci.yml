@@ -9,6 +9,7 @@ env:
   RAIKU_MINT_KEYPAIR: ${{ secrets.RAIKU_MINT_KEYPAIR }}
   RAIKU_ESCROW_CONTRACT_KEYPAIR: ${{ secrets.RAIKU_ESCROW_CONTRACT_KEYPAIR }}
   RAIKU_TIP_PAYMENT_KEYPAIR: ${{ secrets.RAIKU_TIP_PAYMENT_KEYPAIR }}
+  RAIKU_TIP_DISTRIBUTION_KEYPAIR: ${{ secrets.RAIKU_TIP_DISTRIBUTION_KEYPAIR }}
   RAIKU_DEPLOY_PAYER: ${{ secrets.RAIKU_DEPLOY_PAYER }}
   RAIKU_DEVNET_RPC_URL: ${{ secrets.RAIKU_DEVNET_RPC_URL }}
   RAIKU_TREASURY_KEYPAIRS: ${{ secrets.RAIKU_TREASURY_KEYPAIRS }}
@@ -42,3 +43,6 @@ jobs:
       - name: Deploy tip-payment to private devnet
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: ./scripts/deploy.sh tip-payment
+      - name: Deploy tip-distribution to private devnet
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: ./scripts/deploy.sh tip-distribution
