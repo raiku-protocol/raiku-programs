@@ -1,14 +1,16 @@
 use anchor_lang::prelude::*;
 
 pub mod state;
+pub mod vote_state;
 
-pub use state::Config;
+pub use state::{Config, MerkleRoot, TipDistributionAccount};
 
 declare_id!("ASYipGpRDFgbUMfxXkqkb63NFWm41CuLGXEets6gFuXd");
 
 #[program]
 pub mod tip_distribution {
     use super::*;
+    use crate::vote_state::VoteState;
 
     /// Initialize a singleton instance of the [Config] account.
     pub fn initialize(
@@ -43,6 +45,74 @@ pub mod tip_distribution {
 
         Ok(())
     }
+
+    /// Initialize a new [TipDistributionAccount] associated with the given validator vote key
+    /// and current epoch.
+    pub fn initialize_tip_distribution_account(
+        ctx: Context<InitializeTipDistributionAccount>,
+        merkle_root_upload_authority: Pubkey,
+        validator_commission_bps: u16,
+        epoch: u64,
+    ) -> Result<()> {
+        if validator_commission_bps > ctx.accounts.config.max_validator_commission_bps {
+            return Err(ErrorCode::MaxValidatorCommissionFeeBpsExceeded.into());
+        }
+
+        let validator_vote_account_node_pubkey =
+            VoteState::deserialize_node_pubkey(&ctx.accounts.validator_vote_account)?;
+        if validator_vote_account_node_pubkey != *ctx.accounts.signer.key {
+            return Err(ErrorCode::Unauthorized.into());
+        }
+
+        let current_epoch = Clock::get()?.epoch;
+        require!(epoch == current_epoch, ErrorCode::InvalidEpoch);
+
+        let tda = &mut ctx.accounts.tip_distribution_account;
+        tda.validator_vote_account = ctx.accounts.validator_vote_account.key();
+        tda.epoch_created_at = current_epoch;
+        tda.validator_commission_bps = validator_commission_bps;
+        tda.merkle_root_upload_authority = merkle_root_upload_authority;
+        tda.merkle_root = None;
+        tda.expires_at = current_epoch
+            .checked_add(ctx.accounts.config.num_epochs_valid)
+            .ok_or(ErrorCode::ArithmeticError)?;
+        tda.bump = ctx.bumps.tip_distribution_account;
+        tda.validate()?;
+
+        emit!(TipDistributionAccountInitializedEvent { tip_distribution_account: tda.key() });
+
+        Ok(())
+    }
+
+    /// Anyone can invoke this only after the [TipDistributionAccount] has expired.
+    /// This instruction will send any unclaimed funds to the designated `expired_funds_account`
+    /// before closing and returning the rent exempt funds to the validator.
+    pub fn close_tip_distribution_account(
+        ctx: Context<CloseTipDistributionAccount>,
+        _epoch: u64,
+    ) -> Result<()> {
+        CloseTipDistributionAccount::auth(&ctx)?;
+
+        let tda = &mut ctx.accounts.tip_distribution_account;
+
+        if Clock::get()?.epoch <= tda.expires_at {
+            return Err(ErrorCode::PrematureCloseTipDistributionAccount.into());
+        }
+
+        let expired_amount = TipDistributionAccount::claim_expired(
+            tda.to_account_info(),
+            ctx.accounts.expired_funds_account.to_account_info(),
+        )?;
+        tda.validate()?;
+
+        emit!(TipDistributionAccountClosedEvent {
+            expired_funds_account: ctx.accounts.expired_funds_account.key(),
+            tip_distribution_account: tda.key(),
+            expired_amount,
+        });
+
+        Ok(())
+    }
 }
 
 #[error_code]
@@ -50,9 +120,25 @@ pub enum ErrorCode {
     #[msg("Account failed validation.")]
     AccountValidationFailure,
 
+    #[msg("Encountered an arithmetic under/overflow error.")]
+    ArithmeticError,
+
+    #[msg("Supplied epoch does not match current epoch.")]
+    InvalidEpoch,
+
+    #[msg("Validator's commission basis points must be less than or equal to the Config account's max_validator_commission_bps.")]
+    MaxValidatorCommissionFeeBpsExceeded,
+
+    #[msg("The given TipDistributionAccount is not ready to be closed.")]
+    PrematureCloseTipDistributionAccount,
+
     #[msg("Unauthorized signer.")]
     Unauthorized,
 }
+
+// ============================================================================
+// Account Validation Structs
+// ============================================================================
 
 #[derive(Accounts)]
 pub struct Initialize<'info> {
@@ -91,8 +177,104 @@ impl UpdateConfig<'_> {
     }
 }
 
+#[derive(Accounts)]
+#[instruction(
+    _merkle_root_upload_authority: Pubkey,
+    _validator_commission_bps: u16,
+    epoch: u64
+)]
+pub struct InitializeTipDistributionAccount<'info> {
+    pub config: Account<'info, Config>,
+
+    #[account(
+        init,
+        seeds = [
+            TipDistributionAccount::SEED,
+            validator_vote_account.key().as_ref(),
+            epoch.to_le_bytes().as_ref(),
+        ],
+        bump,
+        payer = signer,
+        space = TipDistributionAccount::DISCRIMINATOR.len() + TipDistributionAccount::INIT_SPACE,
+        rent_exempt = enforce
+    )]
+    pub tip_distribution_account: Account<'info, TipDistributionAccount>,
+
+    /// CHECK: Safe because we check the vote program is the owner before deserialization.
+    /// The validator's vote account is used to check this transaction's signer is also the
+    /// validator identity.
+    pub validator_vote_account: AccountInfo<'info>,
+
+    /// Must be equal to the supplied validator vote account's node pubkey (validator identity).
+    #[account(mut)]
+    pub signer: Signer<'info>,
+
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(epoch: u64)]
+pub struct CloseTipDistributionAccount<'info> {
+    pub config: Account<'info, Config>,
+
+    /// CHECK: safe see auth fn
+    #[account(mut)]
+    pub expired_funds_account: AccountInfo<'info>,
+
+    #[account(
+        mut,
+        close = validator_vote_account,
+        seeds = [
+            TipDistributionAccount::SEED,
+            validator_vote_account.key().as_ref(),
+            epoch.to_le_bytes().as_ref(),
+        ],
+        bump = tip_distribution_account.bump,
+    )]
+    pub tip_distribution_account: Account<'info, TipDistributionAccount>,
+
+    /// CHECK: safe see auth fn
+    #[account(mut)]
+    pub validator_vote_account: AccountInfo<'info>,
+
+    /// Anyone can crank this instruction.
+    #[account(mut)]
+    pub signer: Signer<'info>,
+}
+
+impl CloseTipDistributionAccount<'_> {
+    fn auth(ctx: &Context<CloseTipDistributionAccount>) -> Result<()> {
+        if ctx.accounts.config.expired_funds_account != ctx.accounts.expired_funds_account.key() {
+            Err(ErrorCode::Unauthorized.into())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+// ============================================================================
+// Events
+// ============================================================================
+
 #[event]
 pub struct ConfigUpdatedEvent {
     /// Who updated it.
     pub authority: Pubkey,
+}
+
+#[event]
+pub struct TipDistributionAccountInitializedEvent {
+    pub tip_distribution_account: Pubkey,
+}
+
+#[event]
+pub struct TipDistributionAccountClosedEvent {
+    /// Account where unclaimed funds were transferred to.
+    pub expired_funds_account: Pubkey,
+
+    /// [TipDistributionAccount] closed.
+    pub tip_distribution_account: Pubkey,
+
+    /// Unclaimed amount transferred.
+    pub expired_amount: u64,
 }
