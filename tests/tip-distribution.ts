@@ -2,6 +2,7 @@ import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { TipDistribution } from "../target/types/tip_distribution";
 import { assert } from "chai";
+import "dotenv/config";
 
 describe("tip-distribution", () => {
   anchor.setProvider(anchor.AnchorProvider.env());

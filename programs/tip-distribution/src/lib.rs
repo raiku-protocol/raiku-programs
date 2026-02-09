@@ -74,7 +74,7 @@ pub struct Initialize<'info> {
 
 #[derive(Accounts)]
 pub struct UpdateConfig<'info> {
-    #[account(mut, rent_exempt = enforce)]
+    #[account(mut, seeds = [Config::SEED], bump, rent_exempt = enforce)]
     pub config: Account<'info, Config>,
 
     #[account(mut)]
