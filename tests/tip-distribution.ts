@@ -108,16 +108,12 @@ describe("tip-distribution", () => {
       const newNumEpochsValid = new anchor.BN(5);
       const newMaxValidatorCommissionBps = 2000; // 20%
 
-      // Fetch current config to get bump
-      const currentConfig = await program.account.config.fetch(configPda);
-
       await program.methods
         .updateConfig({
           authority: authority.publicKey,
           expiredFundsAccount: newExpiredFundsAccount.publicKey,
           numEpochsValid: newNumEpochsValid,
           maxValidatorCommissionBps: newMaxValidatorCommissionBps,
-          bump: currentConfig.bump,
         })
         .accounts({
           config: configPda,
@@ -164,7 +160,6 @@ describe("tip-distribution", () => {
             expiredFundsAccount: currentConfig.expiredFundsAccount,
             numEpochsValid: currentConfig.numEpochsValid,
             maxValidatorCommissionBps: currentConfig.maxValidatorCommissionBps,
-            bump: currentConfig.bump,
           })
           .accounts({
             config: configPda,
