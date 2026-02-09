@@ -33,6 +33,7 @@ jobs:
           mkdir -p target/deploy
           echo "$RAIKU_ESCROW_CONTRACT_KEYPAIR" > target/deploy/escrow_contract-keypair.json
           echo "$RAIKU_TIP_PAYMENT_KEYPAIR" > target/deploy/tip_payment-keypair.json
+          echo "$RAIKU_TIP_DISTRIBUTION_KEYPAIR" > target/deploy/tip_distribution-keypair.json
       - name: Build
         run: anchor build
       - name: Run tests
