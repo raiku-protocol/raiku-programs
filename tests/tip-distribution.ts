@@ -10,13 +10,12 @@ describe("tip-distribution", () => {
   const provider = anchor.AnchorProvider.env();
 
   let configPda: anchor.web3.PublicKey;
-  let configBump: number;
   let authority: anchor.web3.Keypair;
   let expiredFundsAccount: anchor.web3.Keypair;
 
   before(async () => {
     // Derive the config PDA
-    [configPda, configBump] = anchor.web3.PublicKey.findProgramAddressSync(
+    [configPda, ] = anchor.web3.PublicKey.findProgramAddressSync(
       [Buffer.from("CONFIG_ACCOUNT")],
       program.programId
     );
@@ -44,7 +43,6 @@ describe("tip-distribution", () => {
           expiredFundsAccount.publicKey,
           numEpochsValid,
           maxValidatorCommissionBps,
-          configBump
         )
         .accounts({
           config: configPda,
@@ -75,7 +73,6 @@ describe("tip-distribution", () => {
         maxValidatorCommissionBps,
         "Max validator commission bps should match"
       );
-      assert.equal(config.bump, configBump, "Bump should match");
     });
 
     it("fails to initialize twice", async () => {
@@ -89,7 +86,6 @@ describe("tip-distribution", () => {
             expiredFundsAccount.publicKey,
             numEpochsValid,
             maxValidatorCommissionBps,
-            configBump
           )
           .accounts({
             config: configPda,
@@ -191,7 +187,6 @@ describe("tip-distribution", () => {
             expiredFundsAccount: currentConfig.expiredFundsAccount,
             numEpochsValid: new anchor.BN(0), // Invalid: must be > 0
             maxValidatorCommissionBps: currentConfig.maxValidatorCommissionBps,
-            bump: currentConfig.bump,
           })
           .accounts({
             config: configPda,
@@ -215,7 +210,6 @@ describe("tip-distribution", () => {
             expiredFundsAccount: currentConfig.expiredFundsAccount,
             numEpochsValid: new anchor.BN(11), // Invalid: must be <= 10
             maxValidatorCommissionBps: currentConfig.maxValidatorCommissionBps,
-            bump: currentConfig.bump,
           })
           .accounts({
             config: configPda,
@@ -239,7 +233,6 @@ describe("tip-distribution", () => {
             expiredFundsAccount: currentConfig.expiredFundsAccount,
             numEpochsValid: currentConfig.numEpochsValid,
             maxValidatorCommissionBps: 10001, // Invalid: must be <= 10000
-            bump: currentConfig.bump,
           })
           .accounts({
             config: configPda,
@@ -272,7 +265,6 @@ describe("tip-distribution", () => {
           expiredFundsAccount: currentConfig.expiredFundsAccount,
           numEpochsValid: currentConfig.numEpochsValid,
           maxValidatorCommissionBps: currentConfig.maxValidatorCommissionBps,
-          bump: currentConfig.bump,
         })
         .accounts({
           config: configPda,
@@ -297,7 +289,6 @@ describe("tip-distribution", () => {
             expiredFundsAccount: currentConfig.expiredFundsAccount,
             numEpochsValid: currentConfig.numEpochsValid,
             maxValidatorCommissionBps: currentConfig.maxValidatorCommissionBps,
-            bump: currentConfig.bump,
           })
           .accounts({
             config: configPda,
@@ -317,7 +308,6 @@ describe("tip-distribution", () => {
           expiredFundsAccount: currentConfig.expiredFundsAccount,
           numEpochsValid: new anchor.BN(7),
           maxValidatorCommissionBps: currentConfig.maxValidatorCommissionBps,
-          bump: currentConfig.bump,
         })
         .accounts({
           config: configPda,

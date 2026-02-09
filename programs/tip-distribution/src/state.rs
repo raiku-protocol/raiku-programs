@@ -20,9 +20,6 @@ pub struct Config {
 
     /// The maximum commission a validator can set on their distribution account.
     pub max_validator_commission_bps: u16,
-
-    /// The bump used to generate this account.
-    pub bump: u8,
 }
 
 impl Config {
