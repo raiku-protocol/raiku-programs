@@ -21,6 +21,7 @@ custom-panic = []
 
 [dependencies]
 anchor-lang = { version = "0.32.1" }
+solana-keccak-hasher = "2.2.1"
 solana-sdk-ids = "2.2.1"
 
 [lints.rust]
