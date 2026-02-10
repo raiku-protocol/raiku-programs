@@ -160,7 +160,6 @@ pub mod tip_distribution {
     pub fn claim(
         ctx: Context<Claim>,
         _epoch: u64,
-        _bump: u8,
         amount: u64,
         proof: Vec<[u8; 32]>,
     ) -> Result<()> {
@@ -187,8 +186,15 @@ pub mod tip_distribution {
             .total_funds_claimed
             .checked_add(amount)
             .ok_or(ErrorCode::ArithmeticError)?;
+        if merkle_root.total_funds_claimed > merkle_root.max_total_claim {
+            return Err(ErrorCode::ExceedsMaxClaim.into());
+        }
+
         merkle_root.num_nodes_claimed =
             merkle_root.num_nodes_claimed.checked_add(1).ok_or(ErrorCode::ArithmeticError)?;
+        if merkle_root.num_nodes_claimed > merkle_root.max_num_nodes {
+            return Err(ErrorCode::ExceedsMaxNumNodes.into());
+        }
 
         // Initialize claim status
         let claim_status = &mut ctx.accounts.claim_status;
@@ -251,6 +257,12 @@ pub enum ErrorCode {
 
     #[msg("The tip distribution account has expired.")]
     ExpiredTipDistributionAccount,
+
+    #[msg("The maximum number of funds to be claimed has been exceeded.")]
+    ExceedsMaxClaim,
+
+    #[msg("The maximum number of claims has been exceeded.")]
+    ExceedsMaxNumNodes,
 
     #[msg("A merkle root has already been uploaded for this account.")]
     MerkleRootAlreadyUploaded,
@@ -417,7 +429,7 @@ impl CloseTipDistributionAccount<'_> {
 }
 
 #[derive(Accounts)]
-#[instruction(epoch: u64, bump: u8)]
+#[instruction(epoch: u64)]
 pub struct Claim<'info> {
     #[account(
         mut,
@@ -426,7 +438,7 @@ pub struct Claim<'info> {
             tip_distribution_account.validator_vote_account.as_ref(),
             epoch.to_le_bytes().as_ref(),
         ],
-        bump = tip_distribution_account.bump,
+        bump,
     )]
     pub tip_distribution_account: Account<'info, TipDistributionAccount>,
 

@@ -441,7 +441,6 @@ describe("tip-distribution", () => {
         await program.methods
           .claim(
             fakeEpoch,
-            0, // bump (not used but required)
             new anchor.BN(1000),
             proof
           )
