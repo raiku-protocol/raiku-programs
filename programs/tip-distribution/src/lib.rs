@@ -278,7 +278,6 @@ pub struct UploadMerkleRoot<'info> {
     pub validator_vote_account: AccountInfo<'info>,
 
     /// The merkle root upload authority for this TDA.
-    #[account(mut)]
     pub signer: Signer<'info>,
 }
 
