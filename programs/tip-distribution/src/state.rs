@@ -99,7 +99,7 @@ impl TipDistributionAccount {
         Ok(amount)
     }
 
-    fn transfer_lamports(from: AccountInfo, to: AccountInfo, amount: u64) -> Result<()> {
+    pub fn transfer_lamports(from: AccountInfo, to: AccountInfo, amount: u64) -> Result<()> {
         **from.try_borrow_mut_lamports()? =
             from.lamports().checked_sub(amount).ok_or(ArithmeticError)?;
         **to.try_borrow_mut_lamports()? =
@@ -126,4 +126,28 @@ pub struct MerkleRoot {
 
     /// Number of nodes that have been claimed.
     pub num_nodes_claimed: u64,
+}
+
+/// Tracks whether a claimant has already claimed their share.
+#[account]
+#[derive(Default, InitSpace)]
+pub struct ClaimStatus {
+    /// The claimant's pubkey.
+    pub claimant: Pubkey,
+
+    /// The TipDistributionAccount this claim is for.
+    pub tip_distribution_account: Pubkey,
+
+    /// Whether the claim has been made.
+    pub is_claimed: bool,
+
+    /// The amount claimed.
+    pub amount: u64,
+
+    /// The bump used to generate this account.
+    pub bump: u8,
+}
+
+impl ClaimStatus {
+    pub const SEED: &'static [u8] = b"CLAIM_STATUS";
 }

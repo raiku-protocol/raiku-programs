@@ -406,6 +406,108 @@ describe("tip-distribution", () => {
     });
   });
 
+  describe("claim", () => {
+    // Note: Full testing of claims requires creating a TDA with a merkle root,
+    // which needs a real validator environment. These tests verify
+    // error conditions.
+
+    it("fails with non-existent TDA", async () => {
+      const fakeVoteAccount = anchor.web3.Keypair.generate();
+      const fakeEpoch = new anchor.BN(999);
+      const claimant = anchor.web3.Keypair.generate();
+      const proof: number[][] = [];
+
+      // Derive TDA PDA for non-existent account
+      const [tdaPda] = anchor.web3.PublicKey.findProgramAddressSync(
+        [
+          Buffer.from("TIP_DISTRIBUTION_ACCOUNT"),
+          fakeVoteAccount.publicKey.toBuffer(),
+          fakeEpoch.toArrayLike(Buffer, "le", 8),
+        ],
+        program.programId
+      );
+
+      // Derive ClaimStatus PDA
+      const [claimStatusPda] = anchor.web3.PublicKey.findProgramAddressSync(
+        [
+          Buffer.from("CLAIM_STATUS"),
+          claimant.publicKey.toBuffer(),
+          tdaPda.toBuffer(),
+        ],
+        program.programId
+      );
+
+      try {
+        await program.methods
+          .claim(
+            fakeEpoch,
+            0, // bump (not used but required)
+            new anchor.BN(1000),
+            proof
+          )
+          .accounts({
+            tipDistributionAccount: tdaPda,
+            claimStatus: claimStatusPda,
+            claimant: claimant.publicKey,
+            payer: provider.wallet.publicKey,
+            systemProgram: anchor.web3.SystemProgram.programId,
+          })
+          .rpc();
+        assert.fail("Should have thrown an error");
+      } catch (err) {
+        // Should fail because the TDA doesn't exist
+        assert.include(err.message, "AccountNotInitialized");
+      }
+    });
+  });
+
+  describe("close_claim_status", () => {
+    // Note: Full testing requires a valid ClaimStatus account.
+    // These tests verify error conditions.
+
+    it("fails with non-existent TDA", async () => {
+      const fakeVoteAccount = anchor.web3.Keypair.generate();
+      const fakeEpoch = new anchor.BN(999);
+      const claimant = anchor.web3.Keypair.generate();
+
+      // Derive TDA PDA
+      const [tdaPda] = anchor.web3.PublicKey.findProgramAddressSync(
+        [
+          Buffer.from("TIP_DISTRIBUTION_ACCOUNT"),
+          fakeVoteAccount.publicKey.toBuffer(),
+          fakeEpoch.toArrayLike(Buffer, "le", 8),
+        ],
+        program.programId
+      );
+
+      // Derive ClaimStatus PDA
+      const [claimStatusPda] = anchor.web3.PublicKey.findProgramAddressSync(
+        [
+          Buffer.from("CLAIM_STATUS"),
+          claimant.publicKey.toBuffer(),
+          tdaPda.toBuffer(),
+        ],
+        program.programId
+      );
+
+      try {
+        await program.methods
+          .closeClaimStatus(fakeEpoch)
+          .accounts({
+            tipDistributionAccount: tdaPda,
+            claimStatus: claimStatusPda,
+            claimant: claimant.publicKey,
+            signer: provider.wallet.publicKey,
+          })
+          .rpc();
+        assert.fail("Should have thrown an error");
+      } catch (err) {
+        // Should fail because the TDA doesn't exist
+        assert.include(err.message, "AccountNotInitialized");
+      }
+    });
+  });
+
   describe("close_tip_distribution_account", () => {
     // Note: Full testing of TDA closing requires creating a TDA first,
     // which needs a real validator environment. These tests verify

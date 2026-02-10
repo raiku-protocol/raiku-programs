@@ -1,9 +1,10 @@
 use anchor_lang::prelude::*;
 
+pub mod merkle_proof;
 pub mod state;
 pub mod vote_state;
 
-pub use state::{Config, MerkleRoot, TipDistributionAccount};
+pub use state::{ClaimStatus, Config, MerkleRoot, TipDistributionAccount};
 
 declare_id!("ASYipGpRDFgbUMfxXkqkb63NFWm41CuLGXEets6gFuXd");
 
@@ -154,6 +155,78 @@ pub mod tip_distribution {
 
         Ok(())
     }
+
+    /// Claim tips from a [TipDistributionAccount] using a merkle proof.
+    pub fn claim(
+        ctx: Context<Claim>,
+        _epoch: u64,
+        _bump: u8,
+        amount: u64,
+        proof: Vec<[u8; 32]>,
+    ) -> Result<()> {
+        let tda = &mut ctx.accounts.tip_distribution_account;
+
+        // Cannot claim if expired
+        if Clock::get()?.epoch > tda.expires_at {
+            return Err(ErrorCode::ExpiredTipDistributionAccount.into());
+        }
+
+        // Merkle root must exist
+        let merkle_root = tda.merkle_root.as_mut().ok_or(ErrorCode::MerkleRootNotUploaded)?;
+
+        // Verify the merkle proof
+        let claimant = ctx.accounts.claimant.key();
+        let leaf = solana_program::keccak::hashv(&[&claimant.to_bytes(), &amount.to_le_bytes()]).0;
+
+        if !merkle_proof::verify(proof, merkle_root.root, leaf) {
+            return Err(ErrorCode::InvalidProof.into());
+        }
+
+        // Update claim tracking
+        merkle_root.total_funds_claimed = merkle_root
+            .total_funds_claimed
+            .checked_add(amount)
+            .ok_or(ErrorCode::ArithmeticError)?;
+        merkle_root.num_nodes_claimed =
+            merkle_root.num_nodes_claimed.checked_add(1).ok_or(ErrorCode::ArithmeticError)?;
+
+        // Initialize claim status
+        let claim_status = &mut ctx.accounts.claim_status;
+        claim_status.claimant = claimant;
+        claim_status.tip_distribution_account = tda.key();
+        claim_status.is_claimed = true;
+        claim_status.amount = amount;
+        claim_status.bump = ctx.bumps.claim_status;
+
+        // Transfer lamports from TDA to claimant
+        TipDistributionAccount::transfer_lamports(
+            tda.to_account_info(),
+            ctx.accounts.claimant.to_account_info(),
+            amount,
+        )?;
+
+        emit!(ClaimEvent { tip_distribution_account: tda.key(), claimant, amount });
+
+        Ok(())
+    }
+
+    /// Close a [ClaimStatus] account and return rent to the claimant.
+    /// Can only be called after the TDA has expired.
+    pub fn close_claim_status(ctx: Context<CloseClaimStatus>, _epoch: u64) -> Result<()> {
+        let tda = &ctx.accounts.tip_distribution_account;
+
+        // Can only close after TDA has expired
+        if Clock::get()?.epoch <= tda.expires_at {
+            return Err(ErrorCode::PrematureCloseClaimStatus.into());
+        }
+
+        emit!(ClaimStatusClosedEvent {
+            claim_status: ctx.accounts.claim_status.key(),
+            claimant: ctx.accounts.claim_status.claimant,
+        });
+
+        Ok(())
+    }
 }
 
 #[error_code]
@@ -181,6 +254,15 @@ pub enum ErrorCode {
 
     #[msg("A merkle root has already been uploaded for this account.")]
     MerkleRootAlreadyUploaded,
+
+    #[msg("No merkle root has been uploaded for this account.")]
+    MerkleRootNotUploaded,
+
+    #[msg("Invalid merkle proof.")]
+    InvalidProof,
+
+    #[msg("The claim status account is not ready to be closed.")]
+    PrematureCloseClaimStatus,
 }
 
 // ============================================================================
@@ -334,6 +416,79 @@ impl CloseTipDistributionAccount<'_> {
     }
 }
 
+#[derive(Accounts)]
+#[instruction(epoch: u64, bump: u8)]
+pub struct Claim<'info> {
+    #[account(
+        mut,
+        seeds = [
+            TipDistributionAccount::SEED,
+            tip_distribution_account.validator_vote_account.as_ref(),
+            epoch.to_le_bytes().as_ref(),
+        ],
+        bump = tip_distribution_account.bump,
+    )]
+    pub tip_distribution_account: Account<'info, TipDistributionAccount>,
+
+    #[account(
+        init,
+        seeds = [
+            ClaimStatus::SEED,
+            claimant.key().as_ref(),
+            tip_distribution_account.key().as_ref(),
+        ],
+        bump,
+        payer = payer,
+        space = ClaimStatus::DISCRIMINATOR.len() + ClaimStatus::INIT_SPACE,
+        rent_exempt = enforce
+    )]
+    pub claim_status: Account<'info, ClaimStatus>,
+
+    /// The account claiming tips.
+    /// CHECK: Can be any account - tips can be claimed to any address.
+    #[account(mut)]
+    pub claimant: AccountInfo<'info>,
+
+    /// The account paying for the claim status PDA rent.
+    #[account(mut)]
+    pub payer: Signer<'info>,
+
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(epoch: u64)]
+pub struct CloseClaimStatus<'info> {
+    #[account(
+        seeds = [
+            TipDistributionAccount::SEED,
+            tip_distribution_account.validator_vote_account.as_ref(),
+            epoch.to_le_bytes().as_ref(),
+        ],
+        bump = tip_distribution_account.bump,
+    )]
+    pub tip_distribution_account: Account<'info, TipDistributionAccount>,
+
+    #[account(
+        mut,
+        close = claimant,
+        seeds = [
+            ClaimStatus::SEED,
+            claim_status.claimant.as_ref(),
+            tip_distribution_account.key().as_ref(),
+        ],
+        bump = claim_status.bump,
+    )]
+    pub claim_status: Account<'info, ClaimStatus>,
+
+    /// CHECK: The original claimant receives rent back.
+    #[account(mut, address = claim_status.claimant)]
+    pub claimant: AccountInfo<'info>,
+
+    /// Anyone can crank this instruction.
+    pub signer: Signer<'info>,
+}
+
 // ============================================================================
 // Events
 // ============================================================================
@@ -367,4 +522,17 @@ pub struct TipDistributionAccountClosedEvent {
 
     /// Unclaimed amount transferred.
     pub expired_amount: u64,
+}
+
+#[event]
+pub struct ClaimEvent {
+    pub tip_distribution_account: Pubkey,
+    pub claimant: Pubkey,
+    pub amount: u64,
+}
+
+#[event]
+pub struct ClaimStatusClosedEvent {
+    pub claim_status: Pubkey,
+    pub claimant: Pubkey,
 }
