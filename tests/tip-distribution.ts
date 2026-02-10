@@ -320,4 +320,86 @@ describe("tip-distribution", () => {
       );
     });
   });
+
+  describe("initialize_tip_distribution_account", () => {
+    // Note: Full testing of TDA initialization requires a real validator environment
+    // with actual vote accounts. These tests verify error conditions that can be
+    // tested without a real vote account.
+
+    it("fails with non-vote-program owned account", async () => {
+      const fakeVoteAccount = anchor.web3.Keypair.generate();
+      const merkleRootUploadAuthority = anchor.web3.Keypair.generate();
+      const currentEpoch = (await provider.connection.getEpochInfo()).epoch;
+
+      // Derive TDA PDA
+      const [tdaPda] = anchor.web3.PublicKey.findProgramAddressSync(
+        [
+          Buffer.from("TIP_DISTRIBUTION_ACCOUNT"),
+          fakeVoteAccount.publicKey.toBuffer(),
+          new anchor.BN(currentEpoch).toArrayLike(Buffer, "le", 8),
+        ],
+        program.programId
+      );
+
+      try {
+        await program.methods
+          .initializeTipDistributionAccount(
+            merkleRootUploadAuthority.publicKey,
+            500, // 5% commission
+            new anchor.BN(currentEpoch)
+          )
+          .accounts({
+            config: configPda,
+            tipDistributionAccount: tdaPda,
+            validatorVoteAccount: fakeVoteAccount.publicKey,
+            signer: provider.wallet.publicKey,
+            systemProgram: anchor.web3.SystemProgram.programId,
+          })
+          .rpc();
+        assert.fail("Should have thrown an error");
+      } catch (err) {
+        // Should fail because the account is not owned by the vote program
+        assert.include(err.message, "ConstraintOwner");
+      }
+    });
+  });
+
+  describe("close_tip_distribution_account", () => {
+    // Note: Full testing of TDA closing requires creating a TDA first,
+    // which needs a real validator environment. These tests verify
+    // error conditions.
+
+    it("fails with non-existent TDA", async () => {
+      const fakeVoteAccount = anchor.web3.Keypair.generate();
+      const fakeEpoch = new anchor.BN(999);
+      const currentConfig = await program.account.config.fetch(configPda);
+
+      // Derive TDA PDA for non-existent account
+      const [tdaPda] = anchor.web3.PublicKey.findProgramAddressSync(
+        [
+          Buffer.from("TIP_DISTRIBUTION_ACCOUNT"),
+          fakeVoteAccount.publicKey.toBuffer(),
+          fakeEpoch.toArrayLike(Buffer, "le", 8),
+        ],
+        program.programId
+      );
+
+      try {
+        await program.methods
+          .closeTipDistributionAccount(fakeEpoch)
+          .accounts({
+            config: configPda,
+            expiredFundsAccount: currentConfig.expiredFundsAccount,
+            tipDistributionAccount: tdaPda,
+            validatorVoteAccount: fakeVoteAccount.publicKey,
+            signer: provider.wallet.publicKey,
+          })
+          .rpc();
+        assert.fail("Should have thrown an error");
+      } catch (err) {
+        // Should fail because the TDA doesn't exist
+        assert.include(err.message, "AccountNotInitialized");
+      }
+    });
+  });
 });
