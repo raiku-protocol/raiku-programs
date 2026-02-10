@@ -1,6 +1,6 @@
 //! Merkle proof verification utilities.
 
-use solana_program::keccak;
+use solana_keccak_hasher as keccak;
 
 /// Verifies that a leaf node is part of a merkle tree given the root and proof.
 pub fn verify(proof: Vec<[u8; 32]>, root: [u8; 32], leaf: [u8; 32]) -> bool {

@@ -175,7 +175,7 @@ pub mod tip_distribution {
 
         // Verify the merkle proof
         let claimant = ctx.accounts.claimant.key();
-        let leaf = solana_program::keccak::hashv(&[&claimant.to_bytes(), &amount.to_le_bytes()]).0;
+        let leaf = solana_keccak_hasher::hashv(&[&claimant.to_bytes(), &amount.to_le_bytes()]).0;
 
         if !merkle_proof::verify(proof, merkle_root.root, leaf) {
             return Err(ErrorCode::InvalidProof.into());
