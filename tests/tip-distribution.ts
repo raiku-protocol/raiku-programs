@@ -16,10 +16,19 @@ import BN from "bn.js";
 import { KeccakMerkleTree, TreeNode } from "./utils/keccak-merkle-tree";
 
 describe("tip-distribution", () => {
-  anchor.setProvider(anchor.AnchorProvider.env());
+  // Use a custom provider with longer confirmation timeout for CI stability
+  const connection = new anchor.web3.Connection(
+    anchor.AnchorProvider.env().connection.rpcEndpoint,
+    { commitment: "confirmed", confirmTransactionInitialTimeout: 120000 }
+  );
+  const wallet = anchor.AnchorProvider.env().wallet;
+  const provider = new anchor.AnchorProvider(connection, wallet, {
+    commitment: "confirmed",
+    preflightCommitment: "confirmed",
+  });
+  anchor.setProvider(provider);
 
   const program = anchor.workspace.tipDistribution as Program<TipDistribution>;
-  const provider = anchor.AnchorProvider.env();
 
   let configPda: anchor.web3.PublicKey;
   let authority: anchor.web3.Keypair;
