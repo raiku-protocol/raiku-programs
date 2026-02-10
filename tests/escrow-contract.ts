@@ -10,7 +10,7 @@ const CLOSING_PERIOD = 300;
 
 // Tip Payment Program ID - must match the constant in lib.rs
 const TIP_PAYMENT_PROGRAM_ID = new anchor.web3.PublicKey(
-  "BYP17pbEySWsmZAda9aSPhKVkPNRys6yb3FQc4EUYhdH"
+  "ArY5GQoeA4VJPhT5Au86p4GzaG92ycYfsPafw7uRPcck"
 );
 
 // Derive all 8 tip payment PDAs

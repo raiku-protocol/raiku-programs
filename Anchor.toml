@@ -7,8 +7,8 @@ skip-lint = false
 
 [programs.localnet]
 escrow-contract = "4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK"
-tip-distribution = "ASYipGpRDFgbUMfxXkqkb63NFWm41CuLGXEets6gFuXd"
-tip-payment = "BYP17pbEySWsmZAda9aSPhKVkPNRys6yb3FQc4EUYhdH"
+tip-distribution = "A1NrWZh7QgS3hJjgRRYd98sVdGzsEsvZzDv82oacHUB4"
+tip-payment = "ArY5GQoeA4VJPhT5Au86p4GzaG92ycYfsPafw7uRPcck"
 
 [registry]
 url = "https://api.apr.dev"

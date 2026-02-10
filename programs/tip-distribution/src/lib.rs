@@ -4,7 +4,7 @@ pub mod state;
 
 pub use state::Config;
 
-declare_id!("ASYipGpRDFgbUMfxXkqkb63NFWm41CuLGXEets6gFuXd");
+declare_id!("A1NrWZh7QgS3hJjgRRYd98sVdGzsEsvZzDv82oacHUB4");
 
 #[program]
 pub mod tip_distribution {
