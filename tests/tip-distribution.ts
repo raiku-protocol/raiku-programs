@@ -364,6 +364,48 @@ describe("tip-distribution", () => {
     });
   });
 
+  describe("upload_merkle_root", () => {
+    // Note: Full testing of merkle root upload requires creating a TDA first,
+    // which needs a real validator environment. These tests verify
+    // error conditions.
+
+    it("fails with non-existent TDA", async () => {
+      const fakeVoteAccount = anchor.web3.Keypair.generate();
+      const fakeEpoch = new anchor.BN(999);
+      const merkleRoot = Buffer.alloc(32, 1); // Dummy root
+
+      // Derive TDA PDA for non-existent account
+      const [tdaPda] = anchor.web3.PublicKey.findProgramAddressSync(
+        [
+          Buffer.from("TIP_DISTRIBUTION_ACCOUNT"),
+          fakeVoteAccount.publicKey.toBuffer(),
+          fakeEpoch.toArrayLike(Buffer, "le", 8),
+        ],
+        program.programId
+      );
+
+      try {
+        await program.methods
+          .uploadMerkleRoot(
+            Array.from(merkleRoot),
+            new anchor.BN(1000000),
+            new anchor.BN(100),
+            fakeEpoch
+          )
+          .accounts({
+            tipDistributionAccount: tdaPda,
+            validatorVoteAccount: fakeVoteAccount.publicKey,
+            signer: provider.wallet.publicKey,
+          })
+          .rpc();
+        assert.fail("Should have thrown an error");
+      } catch (err) {
+        // Should fail because the TDA doesn't exist
+        assert.include(err.message, "AccountNotInitialized");
+      }
+    });
+  });
+
   describe("close_tip_distribution_account", () => {
     // Note: Full testing of TDA closing requires creating a TDA first,
     // which needs a real validator environment. These tests verify
