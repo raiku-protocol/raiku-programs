@@ -184,6 +184,7 @@ impl UpdateConfig<'_> {
     epoch: u64
 )]
 pub struct InitializeTipDistributionAccount<'info> {
+    #[account(seeds = [Config::SEED], bump, rent_exempt = enforce)]
     pub config: Account<'info, Config>,
 
     #[account(
@@ -215,6 +216,7 @@ pub struct InitializeTipDistributionAccount<'info> {
 #[derive(Accounts)]
 #[instruction(epoch: u64)]
 pub struct CloseTipDistributionAccount<'info> {
+    #[account(seeds = [Config::SEED], bump, rent_exempt = enforce)]
     pub config: Account<'info, Config>,
 
     /// CHECK: safe see auth fn
