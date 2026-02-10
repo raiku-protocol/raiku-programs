@@ -71,7 +71,6 @@ describe("tip-distribution", () => {
     await sendAndConfirmTransaction(provider.connection, tx, [
       validatorIdentity,
       voteAccount,
-      validatorIdentity, // authorized voter signature
     ]);
 
     return { validatorIdentity, voteAccount };
