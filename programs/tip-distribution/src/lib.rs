@@ -52,6 +52,9 @@ pub enum ErrorCode {
 
     #[msg("Unauthorized signer.")]
     Unauthorized,
+
+    #[msg("Encountered an arithmetic under/overflow error.")]
+    ArithmeticError,
 }
 
 #[derive(Accounts)]
