@@ -84,6 +84,47 @@ pub mod tip_distribution {
         Ok(())
     }
 
+    /// Upload a merkle root for the given [TipDistributionAccount].
+    /// Only the merkle_root_upload_authority can invoke this.
+    pub fn upload_merkle_root(
+        ctx: Context<UploadMerkleRoot>,
+        root: [u8; 32],
+        max_total_claim: u64,
+        max_num_nodes: u64,
+        _epoch: u64,
+    ) -> Result<()> {
+        UploadMerkleRoot::auth(&ctx)?;
+
+        let tda = &mut ctx.accounts.tip_distribution_account;
+
+        // Cannot upload if already expired
+        if Clock::get()?.epoch > tda.expires_at {
+            return Err(ErrorCode::ExpiredTipDistributionAccount.into());
+        }
+
+        // Cannot upload if merkle root already exists
+        if tda.merkle_root.is_some() {
+            return Err(ErrorCode::MerkleRootAlreadyUploaded.into());
+        }
+
+        tda.merkle_root = Some(MerkleRoot {
+            root,
+            max_total_claim,
+            max_num_nodes,
+            total_funds_claimed: 0,
+            num_nodes_claimed: 0,
+        });
+
+        emit!(MerkleRootUploadedEvent {
+            tip_distribution_account: tda.key(),
+            root,
+            max_total_claim,
+            max_num_nodes,
+        });
+
+        Ok(())
+    }
+
     /// Anyone can invoke this only after the [TipDistributionAccount] has expired.
     /// This instruction will send any unclaimed funds to the designated `expired_funds_account`
     /// before closing and returning the rent exempt funds to the validator.
@@ -134,6 +175,12 @@ pub enum ErrorCode {
 
     #[msg("Unauthorized signer.")]
     Unauthorized,
+
+    #[msg("The tip distribution account has expired.")]
+    ExpiredTipDistributionAccount,
+
+    #[msg("A merkle root has already been uploaded for this account.")]
+    MerkleRootAlreadyUploaded,
 }
 
 // ============================================================================
@@ -214,6 +261,39 @@ pub struct InitializeTipDistributionAccount<'info> {
 }
 
 #[derive(Accounts)]
+#[instruction(_root: [u8; 32], _max_total_claim: u64, _max_num_nodes: u64, epoch: u64)]
+pub struct UploadMerkleRoot<'info> {
+    #[account(
+        mut,
+        seeds = [
+            TipDistributionAccount::SEED,
+            validator_vote_account.key().as_ref(),
+            epoch.to_le_bytes().as_ref(),
+        ],
+        bump = tip_distribution_account.bump,
+    )]
+    pub tip_distribution_account: Account<'info, TipDistributionAccount>,
+
+    /// CHECK: Used only for PDA derivation.
+    pub validator_vote_account: AccountInfo<'info>,
+
+    /// The merkle root upload authority for this TDA.
+    pub signer: Signer<'info>,
+}
+
+impl UploadMerkleRoot<'_> {
+    fn auth(ctx: &Context<UploadMerkleRoot>) -> Result<()> {
+        if ctx.accounts.tip_distribution_account.merkle_root_upload_authority !=
+            ctx.accounts.signer.key()
+        {
+            Err(ErrorCode::Unauthorized.into())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[derive(Accounts)]
 #[instruction(epoch: u64)]
 pub struct CloseTipDistributionAccount<'info> {
     #[account(seeds = [Config::SEED], bump, rent_exempt = enforce)]
@@ -267,6 +347,14 @@ pub struct ConfigUpdatedEvent {
 #[event]
 pub struct TipDistributionAccountInitializedEvent {
     pub tip_distribution_account: Pubkey,
+}
+
+#[event]
+pub struct MerkleRootUploadedEvent {
+    pub tip_distribution_account: Pubkey,
+    pub root: [u8; 32],
+    pub max_total_claim: u64,
+    pub max_num_nodes: u64,
 }
 
 #[event]
