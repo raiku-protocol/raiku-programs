@@ -138,9 +138,6 @@ pub struct ClaimStatus {
     /// The TipDistributionAccount this claim is for.
     pub tip_distribution_account: Pubkey,
 
-    /// Whether the claim has been made.
-    pub is_claimed: bool,
-
     /// The amount claimed.
     pub amount: u64,
 

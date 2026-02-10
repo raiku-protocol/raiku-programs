@@ -157,12 +157,7 @@ pub mod tip_distribution {
     }
 
     /// Claim tips from a [TipDistributionAccount] using a merkle proof.
-    pub fn claim(
-        ctx: Context<Claim>,
-        _epoch: u64,
-        amount: u64,
-        proof: Vec<[u8; 32]>,
-    ) -> Result<()> {
+    pub fn claim(ctx: Context<Claim>, epoch: u64, amount: u64, proof: Vec<[u8; 32]>) -> Result<()> {
         let tda = &mut ctx.accounts.tip_distribution_account;
 
         // Cannot claim if expired
@@ -200,7 +195,6 @@ pub mod tip_distribution {
         let claim_status = &mut ctx.accounts.claim_status;
         claim_status.claimant = claimant;
         claim_status.tip_distribution_account = tda.key();
-        claim_status.is_claimed = true;
         claim_status.amount = amount;
         claim_status.bump = ctx.bumps.claim_status;
 
@@ -211,7 +205,7 @@ pub mod tip_distribution {
             amount,
         )?;
 
-        emit!(ClaimEvent { tip_distribution_account: tda.key(), claimant, amount });
+        emit!(ClaimEvent { tip_distribution_account: tda.key(), claimant, amount, epoch });
 
         Ok(())
     }
@@ -541,6 +535,7 @@ pub struct ClaimEvent {
     pub tip_distribution_account: Pubkey,
     pub claimant: Pubkey,
     pub amount: u64,
+    pub epoch: u64,
 }
 
 #[event]
