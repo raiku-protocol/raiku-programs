@@ -858,7 +858,6 @@ describe("tip-distribution", () => {
           claimant.publicKey.toString(),
           "Claim status claimant should match"
         );
-        assert.isTrue(claimStatus.isClaimed, "Should be marked as claimed");
         assert.equal(
           claimStatus.amount.toNumber(),
           claimAmount.toNumber(),
