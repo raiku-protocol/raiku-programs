@@ -6,7 +6,7 @@ pub mod vote_state;
 
 pub use state::{ClaimStatus, Config, MerkleRoot, TipDistributionAccount};
 
-declare_id!("ASYipGpRDFgbUMfxXkqkb63NFWm41CuLGXEets6gFuXd");
+declare_id!("49dhf8Gf1KDqDQ8UeWe6mc9ZJ9wjzwisTkGZjZNQCgKz");
 
 #[program]
 pub mod tip_distribution {
