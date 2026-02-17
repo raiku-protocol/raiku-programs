@@ -37,6 +37,20 @@ yarn lint             # Check TypeScript formatting
 
 ## Programs
 
-| Program | Address | Description |
-|---------|---------|-------------|
-| `escrow-contract` | `FMAiZQbHWMKtXQfvYfMzswQH5AmBggPFXYhSFnZTSqUS` | Manages SOL escrow deposits for the marketplace |
+| Program            | Address                                        | Description                                     |
+|--------------------|------------------------------------------------|-------------------------------------------------|
+| `escrow-contract`  | `4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK` | Manages SOL escrow deposits for the marketplace |
+| `tip-distribution` | `49dhf8Gf1KDqDQ8UeWe6mc9ZJ9wjzwisTkGZjZNQCgKz` | Tip distribution for validators and stakers     |
+| `tip-payment`      | `3FUZ2qcHUebKbRCJCaYEHffYBbXjL8tJxHx36GcihXcw` | Tip payments for intra-slot                     |
+
+
+
+### Initialization after new validator
+
+```bash
+RAIKU_DEVNET_RPC_URL=https://agave-1.rpc.devnet.raiku.sh RAIKU_DEVNET_WS_URL=wss://agave-1.ws.devnet.raiku.sh  make init-programs \
+    AUTHORITY=2adCg2diZVaYk1XvhFec8Zm2bNaszaKud9GfvSPe1tHL \
+    EXPIRED_FUNDS_ACCOUNT=2adCg2diZVaYk1XvhFec8Zm2bNaszaKud9GfvSPe1tHL \
+    NUM_EPOCHS_VALID=3 \
+    MAX_VALIDATOR_COMMISSION_BPS=10000
+```
