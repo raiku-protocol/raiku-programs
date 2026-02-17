@@ -4,7 +4,7 @@ declare_id!("4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK");
 
 /// Tip Payment Program ID - used to verify destination accounts are valid tip PDAs
 pub const TIP_PAYMENT_PROGRAM_ID: Pubkey =
-    Pubkey::from_str_const("BYP17pbEySWsmZAda9aSPhKVkPNRys6yb3FQc4EUYhdH");
+    Pubkey::from_str_const("3FUZ2qcHUebKbRCJCaYEHffYBbXjL8tJxHx36GcihXcw");
 
 /// Seeds for the 8 tip payment account PDAs
 pub const TIP_ACCOUNT_SEEDS: [&[u8]; 8] = [
