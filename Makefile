@@ -30,7 +30,7 @@ SHELL := bash
 # information, etc).
 ################################################################################
 
-.PHONY: help install sync-secrets \
+.PHONY: help install sync-secrets init-programs \
  		check-stable-toolchain check-nightly-toolchain \
  		check-cargo-sort check-unused-deps
 
@@ -82,6 +82,13 @@ check-cargo-sort: # Check if cargo-sort is installed
 check-unused-deps: # Check for unused dependencies in the project
 	@echo "Checking for unused dependencies..."
 	@./scripts/check-unused-dependencies.sh
+
+init-programs: # Initialize tip-payment and tip-distribution programs on-chain
+	npx tsx scripts/init-programs.ts \
+		--authority $(AUTHORITY) \
+		--expired-funds-account $(EXPIRED_FUNDS_ACCOUNT) \
+		--num-epochs-valid $(NUM_EPOCHS_VALID) \
+		--max-validator-commission-bps $(MAX_VALIDATOR_COMMISSION_BPS)
 
 ################################################################################
 # CODE QUALITY SECTION
