@@ -48,7 +48,7 @@ yarn lint             # Check TypeScript formatting
 ### Initialization after new validator
 
 ```bash
-RAIKU_DEVNET_RPC_URL=https://agave-1.rpc.devnet.raiku.sh RAIKU_DEVNET_WS_URL=wss://agave-1.ws.devnet.raiku.sh  make init-programs \
+RAIKU_RPC_URL=https://agave-1.rpc.devnet.raiku.sh RAIKU_WS_URL=wss://agave-1.ws.devnet.raiku.sh  make init-programs \
     AUTHORITY=2adCg2diZVaYk1XvhFec8Zm2bNaszaKud9GfvSPe1tHL \
     EXPIRED_FUNDS_ACCOUNT=2adCg2diZVaYk1XvhFec8Zm2bNaszaKud9GfvSPe1tHL \
     NUM_EPOCHS_VALID=3 \

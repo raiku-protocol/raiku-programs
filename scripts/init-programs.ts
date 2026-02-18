@@ -14,10 +14,10 @@ function usage(): never {
 
 Required environment variables:
   RAIKU_DEPLOY_PAYER      - JSON array of the deploy payer keypair
-  RAIKU_DEVNET_RPC_URL    - RPC URL for the target cluster
+  RAIKU_RPC_URL           - RPC URL for the target cluster
 
 Optional environment variables:
-  RAIKU_DEVNET_WS_URL     - WebSocket URL (if different from RPC URL)`);
+  RAIKU_WS_URL            - WebSocket URL (if different from RPC URL)`);
   process.exit(1);
 }
 
@@ -99,10 +99,10 @@ async function main() {
     process.exit(1);
   }
 
-  const rpcUrl = process.env.RAIKU_DEVNET_RPC_URL;
+  const rpcUrl = process.env.RAIKU_RPC_URL;
   if (!rpcUrl) {
     console.error(
-      "Error: RAIKU_DEVNET_RPC_URL environment variable is not set"
+      "Error: RAIKU_RPC_URL environment variable is not set"
     );
     process.exit(1);
   }
@@ -113,7 +113,7 @@ async function main() {
   const payer = Keypair.fromSecretKey(
     Uint8Array.from(JSON.parse(payerJson))
   );
-  const wsUrl = process.env.RAIKU_DEVNET_WS_URL;
+  const wsUrl = process.env.RAIKU_WS_URL;
   const connection = new Connection(rpcUrl, {
     commitment: "confirmed",
     confirmTransactionInitialTimeout: 120000,

@@ -20,8 +20,8 @@ if [ -z "$RAIKU_DEPLOY_PAYER" ]; then
   exit 1
 fi
 
-if [ -z "$RAIKU_DEVNET_RPC_URL" ]; then
-  echo "Error: RAIKU_DEVNET_RPC_URL environment variable is not set"
+if [ -z "$RAIKU_RPC_URL" ]; then
+  echo "Error: RAIKU_RPC_URL environment variable is not set"
   exit 1
 fi
 
@@ -42,7 +42,7 @@ echo "$RAIKU_DEPLOY_PAYER" > /tmp/payer-keypair.json
 anchor deploy \
   --program-name "$PROGRAM_NAME" \
   --program-keypair "$KEYPAIR_PATH" \
-  --provider.cluster "$RAIKU_DEVNET_RPC_URL" \
+  --provider.cluster "$RAIKU_RPC_URL" \
   --provider.wallet /tmp/payer-keypair.json -- --use-rpc
 
 # Clean up temporary payer keypair
