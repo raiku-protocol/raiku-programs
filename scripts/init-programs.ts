@@ -24,7 +24,7 @@ Optional environment variables:
 function parseArgs(): {
   authority: anchor.web3.PublicKey;
   expiredFundsAccount: anchor.web3.PublicKey;
-  numEpochsValid: BN;
+  numEpochsValid: number;
   maxValidatorCommissionBps: number;
 } {
   const args = process.argv.slice(2);
@@ -91,6 +91,19 @@ function loadIdl(name: string): anchor.Idl {
   return JSON.parse(readFileSync(idlPath, "utf-8"));
 }
 
+async function isAlreadyInitialized(
+  connection: Connection,
+  programId: anchor.web3.PublicKey,
+  seed: string
+): Promise<boolean> {
+  const [configPda] = anchor.web3.PublicKey.findProgramAddressSync(
+    [Buffer.from(seed)],
+    programId
+  );
+  const account = await connection.getAccountInfo(configPda);
+  return account !== null;
+}
+
 async function main() {
   // Validate env vars
   const payerJson = process.env.RAIKU_DEPLOY_PAYER;
@@ -101,18 +114,14 @@ async function main() {
 
   const rpcUrl = process.env.RAIKU_RPC_URL;
   if (!rpcUrl) {
-    console.error(
-      "Error: RAIKU_RPC_URL environment variable is not set"
-    );
+    console.error("Error: RAIKU_RPC_URL environment variable is not set");
     process.exit(1);
   }
 
   const params = parseArgs();
 
   // Setup provider
-  const payer = Keypair.fromSecretKey(
-    Uint8Array.from(JSON.parse(payerJson))
-  );
+  const payer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(payerJson)));
   const wsUrl = process.env.RAIKU_WS_URL;
   const connection = new Connection(rpcUrl, {
     commitment: "confirmed",
@@ -126,34 +135,60 @@ async function main() {
   });
 
   // Initialize tip-payment
-  console.log("Initializing tip-payment program...");
   const tipPaymentIdl = loadIdl("tip_payment");
   const tipPaymentProgram = new anchor.Program(tipPaymentIdl, provider);
+  let tipPaymentSkipped = false;
 
-  const txTipPayment = await tipPaymentProgram.methods
-    .initialize()
-    .rpc();
-  console.log(`tip-payment initialized. tx: ${txTipPayment}`);
+  if (
+    await isAlreadyInitialized(
+      connection,
+      tipPaymentProgram.programId,
+      "CONFIG_ACCOUNT"
+    )
+  ) {
+    console.log("tip-payment already initialized, skipping.");
+    tipPaymentSkipped = true;
+  } else {
+    console.log("Initializing tip-payment program...");
+    const txTipPayment = await tipPaymentProgram.methods.initialize().rpc();
+    console.log(`tip-payment initialized. tx: ${txTipPayment}`);
+  }
 
   // Initialize tip-distribution
-  console.log("Initializing tip-distribution program...");
   const tipDistributionIdl = loadIdl("tip_distribution");
   const tipDistributionProgram = new anchor.Program(
     tipDistributionIdl,
     provider
   );
+  let tipDistributionSkipped = false;
 
-  const txTipDistribution = await tipDistributionProgram.methods
-    .initialize(
-      params.authority,
-      params.expiredFundsAccount,
-      params.numEpochsValid,
-      params.maxValidatorCommissionBps
+  if (
+    await isAlreadyInitialized(
+      connection,
+      tipDistributionProgram.programId,
+      "CONFIG_ACCOUNT"
     )
-    .rpc();
-  console.log(`tip-distribution initialized. tx: ${txTipDistribution}`);
+  ) {
+    console.log("tip-distribution already initialized, skipping.");
+    tipDistributionSkipped = true;
+  } else {
+    console.log("Initializing tip-distribution program...");
+    const txTipDistribution = await tipDistributionProgram.methods
+      .initialize(
+        params.authority,
+        params.expiredFundsAccount,
+        params.numEpochsValid,
+        params.maxValidatorCommissionBps
+      )
+      .rpc();
+    console.log(`tip-distribution initialized. tx: ${txTipDistribution}`);
+  }
 
-  console.log("\nBoth programs initialized successfully!");
+  if (tipPaymentSkipped && tipDistributionSkipped) {
+    console.log("\nBoth programs already initialized.");
+  } else {
+    console.log("\nBoth programs initialized successfully!");
+  }
 }
 
 main().catch((err) => {
