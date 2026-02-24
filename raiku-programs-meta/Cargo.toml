@@ -3,5 +3,9 @@ name = "raiku-programs-meta"
 version = "0.1.0"
 edition = "2021"
 
+[dependencies]
+solana-pubkey = { workspace = true }
+
 [build-dependencies]
-serde_json = "1.0.149"
+solana-pubkey = { workspace = true }
+serde_json = { workspace = true }
