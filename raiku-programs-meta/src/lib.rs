@@ -1,26 +1,4 @@
 #![allow(non_snake_case)]
-pub mod escrow {
-  pub const PROGRAM_ID: &str = "4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK";
-  pub mod instructions {
-    pub mod deposit {
-      pub const DISCRIMINATOR: [u8; 8] = [242, 35, 198, 137, 82, 225, 242, 182];
-    }
-    pub mod finalize_closure {
-      pub const DISCRIMINATOR: [u8; 8] = [181, 29, 170, 134, 97, 69, 219, 164];
-    }
-    pub mod initiate_closure {
-      pub const DISCRIMINATOR: [u8; 8] = [4, 142, 22, 62, 22, 130, 220, 25];
-    }
-    pub mod settle_payment {
-      pub const DISCRIMINATOR: [u8; 8] = [129, 7, 163, 250, 122, 226, 158, 249];
-    }
-  }
-  pub mod accounts {
-    pub mod UserVault {
-      pub const DISCRIMINATOR: [u8; 8] = [23, 76, 96, 159, 210, 10, 5, 22];
-    }
-  }
-}
 pub mod tip_payment {
   pub const PROGRAM_ID: &str = "3FUZ2qcHUebKbRCJCaYEHffYBbXjL8tJxHx36GcihXcw";
   pub mod instructions {
@@ -40,6 +18,28 @@ pub mod tip_payment {
     }
     pub mod TipPaymentAccount {
       pub const DISCRIMINATOR: [u8; 8] = [201, 33, 244, 116, 224, 68, 97, 40];
+    }
+  }
+}
+pub mod escrow_contract {
+  pub const PROGRAM_ID: &str = "4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK";
+  pub mod instructions {
+    pub mod deposit {
+      pub const DISCRIMINATOR: [u8; 8] = [242, 35, 198, 137, 82, 225, 242, 182];
+    }
+    pub mod finalize_closure {
+      pub const DISCRIMINATOR: [u8; 8] = [181, 29, 170, 134, 97, 69, 219, 164];
+    }
+    pub mod initiate_closure {
+      pub const DISCRIMINATOR: [u8; 8] = [4, 142, 22, 62, 22, 130, 220, 25];
+    }
+    pub mod settle_payment {
+      pub const DISCRIMINATOR: [u8; 8] = [129, 7, 163, 250, 122, 226, 158, 249];
+    }
+  }
+  pub mod accounts {
+    pub mod UserVault {
+      pub const DISCRIMINATOR: [u8; 8] = [23, 76, 96, 159, 210, 10, 5, 22];
     }
   }
 }

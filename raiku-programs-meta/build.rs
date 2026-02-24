@@ -32,8 +32,8 @@ fn module_from_description(desc: &serde_json::Value, output: &mut String) {
     output.push_str("    }\n");
 }
 
-fn process_idl(idl: &str, output: &mut String) {
-    let val: serde_json::Value = serde_json::from_str(idl).unwrap();
+fn process_idl(idl: &[u8], output: &mut String) {
+    let val: serde_json::Value = serde_json::from_slice(idl).unwrap();
 
     let name = val.get_str("/metadata/name");
     let addr = val.get_str("/address");
@@ -59,11 +59,20 @@ fn process_idl(idl: &str, output: &mut String) {
 fn main() {
     let mut out = "#![allow(non_snake_case)]\n".to_owned();
 
-    println!("cargo::rerun-if-changed=idl");
+    let rel_idl_path = "../idl";
 
-    process_idl(include_str!("../idl/escrow.json"), &mut out);
-    process_idl(include_str!("../idl/tip_payment.json"), &mut out);
-    process_idl(include_str!("../idl/tip_distribution.json"), &mut out);
+    println!("cargo::rerun-if-changed={rel_idl_path}");
+
+    for idl in std::fs::read_dir(rel_idl_path)
+        .unwrap()
+        .map(|res| res.map(|e| e.path()))
+        .collect::<Result<Vec<_>, std::io::Error>>()
+        .unwrap()
+    {
+        let idl = idl.to_str().unwrap();
+        println!("cargo::rerun-if-changed={idl}");
+        process_idl(&std::fs::read(idl).unwrap(), &mut out);
+    }
 
     std::fs::write("src/lib.rs", format!("{}", out)).unwrap();
 }
