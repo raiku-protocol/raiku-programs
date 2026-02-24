@@ -1,4 +1,5 @@
 use serde_json;
+use solana_pubkey::Pubkey;
 
 trait ValueExt {
     fn get_str(&self, pattern: &str) -> &str;
@@ -39,7 +40,9 @@ fn process_idl(idl: &[u8], output: &mut String) {
     let addr = val.get_str("/address");
 
     output.push_str(&format!("pub mod {name} {{\n"));
-    output.push_str(&format!("  pub const PROGRAM_ID: &str = {addr:?};\n"));
+    output.push_str(&format!(
+        "  pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!({addr:?});\n"
+    ));
 
     output.push_str(&format!("  pub mod instructions {{\n"));
     for instruction in val.get_array("/instructions") {
@@ -56,8 +59,10 @@ fn process_idl(idl: &[u8], output: &mut String) {
     output.push_str("}\n");
 }
 
-fn main() {
-    let mut out = "#![allow(non_snake_case)]\n".to_owned();
+fn idl_metadata() {
+    let mut out = String::new();
+
+    out.push_str("#![allow(non_snake_case)]\n");
 
     let rel_idl_path = "../idl";
 
@@ -74,5 +79,49 @@ fn main() {
         process_idl(&std::fs::read(idl).unwrap(), &mut out);
     }
 
-    std::fs::write("src/lib.rs", format!("{}", out)).unwrap();
+    std::fs::write("src/idl_metadata.rs", format!("{}", out)).unwrap();
+}
+
+fn tip_accounts() {
+    const N_ACCOUNTS: usize = 8;
+
+    let mut out = String::new();
+    let tp_idl: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../idl/tip_payment.json")).unwrap();
+
+    let tp_program_id = Pubkey::from_str_const(tp_idl.get_str("/address"));
+
+    let mut seeds = vec![];
+    let mut keys = vec![];
+
+    for i in 0..N_ACCOUNTS {
+        let seed = format!("TIP_ACCOUNT_{}", i);
+        keys.push(Pubkey::find_program_address(&[seed.as_bytes()], &tp_program_id));
+        seeds.push(seed);
+    }
+
+    out.push_str(&format!("pub const TIP_ACCOUNT_SEEDS: [&[u8]; {N_ACCOUNTS}] = [\n"));
+
+    for seed in seeds {
+        out.push_str("  b\"");
+        out.push_str(&seed);
+        out.push_str("\",\n");
+    }
+    out.push_str("];\n");
+
+    out.push_str(&format!(
+        "pub const TIP_ACCOUNTS: [(solana_pubkey::Pubkey, u8); {N_ACCOUNTS}] = [\n"
+    ));
+
+    for (key, bump) in &keys {
+        out.push_str(&format!("  (solana_pubkey::pubkey!(\"{key}\"), {bump}),\n"));
+    }
+    out.push_str("];\n");
+
+    std::fs::write("src/tip_accounts.rs", format!("{}", out)).unwrap();
+}
+
+fn main() {
+    idl_metadata();
+    tip_accounts();
 }
