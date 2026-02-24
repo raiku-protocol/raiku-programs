@@ -1,0 +1,375 @@
+{
+  "address": "4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK",
+  "metadata": {
+    "name": "escrow_contract",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Created with Anchor"
+  },
+  "instructions": [
+    {
+      "name": "deposit",
+      "docs": [
+        "Deposits SOL from user to their vault PDA"
+      ],
+      "discriminator": [
+        242,
+        35,
+        198,
+        137,
+        82,
+        225,
+        242,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "user_vault",
+          "docs": [
+            "User's vault PDA - stores deposit state"
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  45,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "docs": [
+            "The Solana System Program - Invoked by `init_if_needed` to create new accounts"
+          ],
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "finalize_closure",
+      "docs": [
+        "Completes the closure of an account that has previously initiated",
+        "closure passed the waiting period. Upon successful closure, all",
+        "funds in the vault are returned to the user and the vault PDA reaped."
+      ],
+      "discriminator": [
+        181,
+        29,
+        170,
+        134,
+        97,
+        69,
+        219,
+        164
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "docs": [
+            "The user who wishes to close their account"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "user_vault",
+          "docs": [
+            "User's existing vault PDA - must exist and have sufficient balance"
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  45,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "initiate_closure",
+      "docs": [
+        "Allows a user to request account closure in the future.",
+        "Making this request is the first part of a two part process.",
+        "After the waiting period elapses, the user may complete the closure",
+        "thereby withdrawing their remaining deposit amount."
+      ],
+      "discriminator": [
+        4,
+        142,
+        22,
+        62,
+        22,
+        130,
+        220,
+        25
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "docs": [
+            "The user who wishes to close their account"
+          ],
+          "signer": true
+        },
+        {
+          "name": "user_vault",
+          "docs": [
+            "User's vault PDA - must exist and have sufficient balance"
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  45,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settle_payment",
+      "docs": [
+        "Settles payment by transferring SOL from user's vault to a tip-payment PDA",
+        "User initiates the transaction - no marketplace authority required"
+      ],
+      "discriminator": [
+        129,
+        7,
+        163,
+        250,
+        122,
+        226,
+        158,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "docs": [
+            "User who owns the vault and initiates the settlement"
+          ],
+          "signer": true
+        },
+        {
+          "name": "user_vault",
+          "docs": [
+            "User's vault PDA - derived from the user signer"
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  45,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "tip_account",
+          "docs": [
+            "Tip payment account - must be one of the 8 valid tip-payment PDAs"
+          ],
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "docs": [
+            "The Solana System Program"
+          ],
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "_slot",
+          "type": "u64"
+        },
+        {
+          "name": "_nonce",
+          "type": "u64"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "UserVault",
+      "discriminator": [
+        23,
+        76,
+        96,
+        159,
+        210,
+        10,
+        5,
+        22
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "DepositBelowMinimum",
+      "msg": "Deposit amount must be greater than the minimum"
+    },
+    {
+      "code": 6001,
+      "name": "Overflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6002,
+      "name": "InvalidTipAccount",
+      "msg": "Invalid tip account: destination must be a valid tip-payment PDA"
+    },
+    {
+      "code": 6003,
+      "name": "InsufficientBalance",
+      "msg": "Insufficient balance in vault"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidVaultOwner",
+      "msg": "Vault owner does not match expected user"
+    },
+    {
+      "code": 6005,
+      "name": "ZeroSettlement",
+      "msg": "Settling payments of zero value is not allowed"
+    },
+    {
+      "code": 6006,
+      "name": "AlreadyClosing",
+      "msg": "Cannot initiate closure because account is already closing"
+    },
+    {
+      "code": 6007,
+      "name": "ClosingNotInitiated",
+      "msg": "You must initiate closure before you can finalize it"
+    },
+    {
+      "code": 6008,
+      "name": "UnripeForClosing",
+      "msg": "Closing is initiated, but the waiting period has not yet elapsed"
+    }
+  ],
+  "types": [
+    {
+      "name": "UserVault",
+      "docs": [
+        "Per-user vault account that tracks deposited SOL",
+        "We store the owner account for simple indexing off-chain."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "docs": [
+              "Owner of this vault"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "closing_at",
+            "docs": [
+              "Whether an account is in the process of being closed.",
+              "Normal active accounts will store `None`.",
+              "",
+              "Accounts that are being closed store a block (or slot?) number at which",
+              "the closure can be completed and deposit refund issued."
+            ],
+            "type": {
+              "option": "u64"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
