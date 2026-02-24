@@ -52,7 +52,7 @@ echo ""
 echo "=== Syncing Secrets ==="
 
 # Program keypairs
-value=$(fetch_secret "devnet-programs-escrow-contract-keypair")
+value=$(fetch_secret "devnet-programs-escrow-keypair")
 echo "$value" > target/deploy/escrow_contract-keypair.json
 echo -e "${GREEN}✓ escrow_contract-keypair.json${NC}"
 
