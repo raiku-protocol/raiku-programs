@@ -82,46 +82,73 @@ fn idl_metadata() {
     std::fs::write("src/idl_metadata.rs", format!("{}", out)).unwrap();
 }
 
-fn tip_accounts() {
+fn seeded_account(name: &str, seed: &[u8], program_id: &Pubkey, out: &mut String) {
+    let (key, bump) = Pubkey::find_program_address(&[seed], program_id);
+
+    out.push_str(&format!("pub const {name}: (solana_pubkey::Pubkey, u8) = \n"));
+    out.push_str(&format!("  (solana_pubkey::pubkey!(\"{key}\"), {bump});\n"));
+}
+
+fn accounts() {
     const N_ACCOUNTS: usize = 8;
 
-    let mut out = String::new();
-    let tp_idl: serde_json::Value =
+    let tip_payment_idl: serde_json::Value =
         serde_json::from_slice(include_bytes!("../idl/tip_payment.json")).unwrap();
+    let tip_payment_program_id = Pubkey::from_str_const(tip_payment_idl.get_str("/address"));
 
-    let tp_program_id = Pubkey::from_str_const(tp_idl.get_str("/address"));
+    let tip_distribution_idl: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../idl/tip_distribution.json")).unwrap();
+    let tip_distribution_program_id =
+        Pubkey::from_str_const(tip_distribution_idl.get_str("/address"));
 
-    let mut seeds = vec![];
-    let mut keys = vec![];
+    let mut out = String::new();
 
-    for i in 0..N_ACCOUNTS {
-        let seed = format!("TIP_ACCOUNT_{}", i);
-        keys.push(Pubkey::find_program_address(&[seed.as_bytes()], &tp_program_id));
-        seeds.push(seed);
-    }
-
-    out.push_str(&format!("pub const TIP_ACCOUNT_SEEDS: [&[u8]; {N_ACCOUNTS}] = [\n"));
-
-    for seed in seeds {
-        out.push_str("  b\"");
-        out.push_str(&seed);
-        out.push_str("\",\n");
-    }
-    out.push_str("];\n");
+    // TIP PAYMENT ACCOUNTS
 
     out.push_str(&format!(
         "pub const TIP_ACCOUNTS: [(solana_pubkey::Pubkey, u8); {N_ACCOUNTS}] = [\n"
     ));
 
-    for (key, bump) in &keys {
+    for i in 0..N_ACCOUNTS {
+        let seed = format!("TIP_ACCOUNT_{}", i);
+        let (key, bump) = Pubkey::find_program_address(&[seed.as_bytes()], &tip_payment_program_id);
         out.push_str(&format!("  (solana_pubkey::pubkey!(\"{key}\"), {bump}),\n"));
     }
+
     out.push_str("];\n");
 
-    std::fs::write("src/tip_accounts.rs", format!("{}", out)).unwrap();
+    seeded_account(
+        "TIP_PAYMENT_CONFIG_ACCOUNT",
+        b"CONFIG_ACCOUNT",
+        &tip_payment_program_id,
+        &mut out,
+    );
+
+    // TIP DISTRIBUTION ACCOUNTS
+
+    seeded_account(
+        "TIP_DISTRIBUTION_CONFIG_ACCOUNT",
+        b"CONFIG_ACCOUNT",
+        &tip_distribution_program_id,
+        &mut out,
+    );
+    seeded_account(
+        "TIP_DISTRIBUTION_ACCOUNT",
+        b"TIP_DISTRIBUTION_ACCOUNT",
+        &tip_distribution_program_id,
+        &mut out,
+    );
+    seeded_account(
+        "TIP_DISTRIBUTION_CLAIM_STATUS_ACCOUNT",
+        b"CLAIM_STATUS",
+        &tip_distribution_program_id,
+        &mut out,
+    );
+
+    std::fs::write("src/accounts.rs", format!("{}", out)).unwrap();
 }
 
 fn main() {
     idl_metadata();
-    tip_accounts();
+    accounts();
 }
