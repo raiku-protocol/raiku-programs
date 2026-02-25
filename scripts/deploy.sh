@@ -53,7 +53,8 @@ PROGRAM_PATH="target/deploy/${PROGRAM_FILE_NAME}.so"
 if [ -f "$PROGRAM_PATH" ]; then
   PROGRAM_SIZE=$(wc -c < "$PROGRAM_PATH")
   echo "Program path: $PROGRAM_PATH"
-  echo "Program size: $PROGRAM_SIZE bytes ($(echo "scale=2; $PROGRAM_SIZE/1024/1024" | bc) MB)"
+  PROGRAM_SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $PROGRAM_SIZE/1024/1024}")
+  echo "Program size: $PROGRAM_SIZE bytes ($PROGRAM_SIZE_MB MB)"
 else
   echo "Error: Program binary not found at $PROGRAM_PATH"
   exit 1
@@ -113,7 +114,7 @@ if [ $BALANCE_EXIT_CODE -eq 0 ]; then
   PAYER_BALANCE=$(echo "$PAYER_BALANCE_OUTPUT" | grep -oE '[0-9]+\.[0-9]+' | head -1)
   if [ -n "$PAYER_BALANCE" ]; then
     echo "Payer balance: $PAYER_BALANCE SOL"
-    if (( $(echo "$PAYER_BALANCE < 1.0" | bc -l 2>/dev/null || echo "0") )); then
+    if awk "BEGIN {exit !($PAYER_BALANCE < 1.0)}"; then
       echo "WARNING: Payer balance is critically low (< 1 SOL)"
       echo "Deployment will likely fail due to insufficient funds"
     fi
@@ -140,12 +141,12 @@ if echo "$EXISTING_PROGRAM" | grep -q "ProgramId:"; then
   if [ "$EXISTING_SIZE" != "unknown" ] && [ "$PROGRAM_SIZE" -gt "$EXISTING_SIZE" ]; then
     SIZE_DIFF=$((PROGRAM_SIZE - EXISTING_SIZE))
     echo "Size increase: $SIZE_DIFF bytes"
-    ESTIMATED_COST=$(echo "scale=4; $SIZE_DIFF / 1024 * 0.00069" | bc)
+    ESTIMATED_COST=$(awk "BEGIN {printf \"%.4f\", $SIZE_DIFF / 1024 * 0.00069}")
     echo "Estimated additional cost: ~$ESTIMATED_COST SOL"
   fi
 else
   echo "Program does not exist on-chain yet (fresh deployment)"
-  ESTIMATED_COST=$(echo "scale=4; $PROGRAM_SIZE / 1024 * 0.00069" | bc)
+  ESTIMATED_COST=$(awk "BEGIN {printf \"%.4f\", $PROGRAM_SIZE / 1024 * 0.00069}")
   echo "Estimated deployment cost: ~$ESTIMATED_COST SOL"
 fi
 echo ""
