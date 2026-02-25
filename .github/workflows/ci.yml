@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, bkrstrt/debug-failure]
   pull_request:
     branches: [main]
 env:
@@ -46,11 +46,11 @@ jobs:
       - name: Validate
         run: ./scripts/validate-idl.sh tip-distribution
       - name: Deploy escrow-contract to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/bkrstrt/debug-failure')
         run: ./scripts/deploy.sh escrow-contract
       - name: Deploy tip-payment to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/bkrstrt/debug-failure')
         run: ./scripts/deploy.sh tip-payment
       - name: Deploy tip-distribution to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/bkrstrt/debug-failure')
         run: ./scripts/deploy.sh tip-distribution
