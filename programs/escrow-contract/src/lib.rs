@@ -29,7 +29,10 @@ pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
 /// Number of slots into the next epoch that must have elapsed before a withdrawal
 /// can be finalized. This gives time for any settlements that were submitted near
 /// the epoch boundary to land on-chain before funds are released.
+#[cfg(not(feature = "testing"))]
 pub const WITHDRAWAL_SETTLEMENT_SLOTS: u64 = 256;
+#[cfg(feature = "testing")]
+pub const WITHDRAWAL_SETTLEMENT_SLOTS: u64 = 32;
 
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account_key: &Pubkey) -> bool {

@@ -5,7 +5,7 @@ import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
 
 // Must match WITHDRAWAL_SETTLEMENT_SLOTS in the Rust contract
-const WITHDRAWAL_SETTLEMENT_SLOTS = 256;
+const WITHDRAWAL_SETTLEMENT_SLOTS = 32;
 
 // Tip Payment Program ID - must match the constant in lib.rs
 const TIP_PAYMENT_PROGRAM_ID = new anchor.web3.PublicKey(
@@ -55,6 +55,15 @@ describe("escrow contract", () => {
     while (currentSlot < targetSlot) {
       await new Promise((resolve) => setTimeout(resolve, 400));
       currentSlot = await provider.connection.getSlot();
+    }
+  }
+
+  async function waitForNextEpoch(): Promise<void> {
+    const { epoch } = await provider.connection.getEpochInfo();
+    let current = epoch;
+    while (current <= epoch) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      ({ epoch: current } = await provider.connection.getEpochInfo());
     }
   }
 
@@ -360,37 +369,11 @@ describe("escrow contract", () => {
     });
   });
 
-  describe.skip("finalize_closure", () => {
+  describe("finalize_closure", () => {
     beforeEach(async () => {
       // Deposit to ensure vault exists and any pending closure is cancelled
       const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
       await program.methods.deposit(depositAmount).rpc();
-    });
-
-    it("Successfully closes account and returns funds", async () => {
-      const userInitialSol = await provider.connection.getBalance(user);
-
-      // Initiate closure
-      await program.methods.initiateClosure().rpc();
-
-      // The withdrawal can only be finalized in the next epoch, at least
-      // WITHDRAWAL_SETTLEMENT_SLOTS slots in. This is not practical to wait for
-      // in a test, so this test is skipped and relies on manual/integration testing.
-
-      // Finalize the closure
-      await program.methods.finalizeClosure().rpc();
-
-      // Verify vault account is closed (no longer exists)
-      const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
-      assert.isNull(vaultAccountInfo, "Vault account should be closed");
-
-      // Verify user got their funds back (minus transaction fees)
-      const userFinalSol = await provider.connection.getBalance(user);
-      assert.isAbove(
-        userFinalSol,
-        userInitialSol - 20000, // Allow for transaction fees
-        "User should have received funds back"
-      );
     });
 
     it("Fails when closure not initiated", async () => {
@@ -421,6 +404,36 @@ describe("escrow contract", () => {
           "Should fail with UnripeForClosing error"
         );
       }
+    });
+
+    it("Successfully closes account and returns funds after next epoch", async () => {
+      const userInitialSol = await provider.connection.getBalance(user);
+      const vaultInitialSol = await provider.connection.getBalance(userVault);
+
+      // Initiate closure
+      await program.methods.initiateClosure().rpc();
+
+      // Wait for the epoch to roll over (requires testing feature + short slots_per_epoch)
+      await waitForNextEpoch();
+
+      // Wait for the settlement slot margin (WITHDRAWAL_SETTLEMENT_SLOTS).
+      // With the `testing` feature, this is 0 slots so no extra wait is needed.
+      await waitForSlot((await provider.connection.getSlot()) + WITHDRAWAL_SETTLEMENT_SLOTS);
+
+      // Finalize the closure
+      await program.methods.finalizeClosure().rpc();
+
+      // Verify vault account is closed (no longer exists)
+      const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
+      assert.isNull(vaultAccountInfo, "Vault account should be closed");
+
+      // Verify user received their vault balance back (minus tx fees)
+      const userFinalSol = await provider.connection.getBalance(user);
+      assert.isAbove(
+        userFinalSol,
+        userInitialSol + vaultInitialSol - 50000, // Allow for tx fees
+        "User should have received vault funds back"
+      );
     });
   });
 
