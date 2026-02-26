@@ -26,18 +26,10 @@ pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
 /// Currently the minimum is 1/100 of a SOL.
 pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
 
-/// The minimum amount of time (specified in slots) that a user must wait before closing their
-/// account. While the account is closing, settlements may occur, but no new deposits or bids may be
-/// placed.
-// TODO: currently it's hardcoded to private devnet values
-// (i.e.: `marketplace.auction_hub.total_auction_duration` +
-// `marketplace.auction_hub.lookahead_slots`) https://github.com/raiku-protocol/ackermann/blob/c6621fd1cf7ae5854af0a935c64747a5cc2e30cd/crates/marketplace/etc/default.toml#L103
-const AUCTION_DURATION: u64 = 100;
-const LOOKAHEAD_SLOTS: u64 = 150;
-/// Buffer for off-chain service to detect closure via Geyser and stop accepting bids
-const CLOSURE_DETECTION_BUFFER: u64 = 50;
-pub const WITHDRAWAL_COOLDOWN_PERIOD: u64 =
-    AUCTION_DURATION + LOOKAHEAD_SLOTS + CLOSURE_DETECTION_BUFFER;
+/// Number of slots into the next epoch that must have elapsed before a withdrawal
+/// can be finalized. This gives time for any settlements that were submitted near
+/// the epoch boundary to land on-chain before funds are released.
+pub const WITHDRAWAL_SETTLEMENT_SLOTS: u64 = 256;
 
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account_key: &Pubkey) -> bool {
@@ -72,10 +64,10 @@ pub mod escrow_contract {
         let vault = &mut ctx.accounts.user_vault;
         vault.owner = ctx.accounts.user.key();
 
-        // Cancel any pending closure - depositing signals intent to keep using the account
-        if vault.closing_at.is_some() {
-            vault.closing_at = None;
-            msg!("Cancelled pending account closure");
+        // Cancel any pending withdrawal - depositing signals intent to keep using the account
+        if vault.withdrawal_epoch.is_some() {
+            vault.withdrawal_epoch = None;
+            msg!("Cancelled pending account withdrawal");
         }
 
         msg!("Deposited {} SOL to vault", amount);
@@ -120,38 +112,47 @@ pub mod escrow_contract {
         Ok(())
     }
 
-    /// Allows a user to request account closure in the future.
+    /// Allows a user to initiate a withdrawal from their vault.
     /// Making this request is the first part of a two part process.
-    /// After the waiting period elapses, the user may complete the closure
-    /// thereby withdrawing their remaining deposit amount.
+    /// The withdrawal can only be finalized in the following epoch (plus a
+    /// settlement margin), to ensure all pending auctions can settle.
     pub fn initiate_closure(ctx: Context<InitiateClosure>) -> Result<()> {
-        // Check whether account is already closing
+        // Check whether a withdrawal is already pending
         let vault = &mut ctx.accounts.user_vault;
-        require!(vault.closing_at.is_none(), ErrorCode::AlreadyClosing);
+        require!(vault.withdrawal_epoch.is_none(), ErrorCode::AlreadyClosing);
 
-        // Calculate the closing slot based on the current slot
-        let closing_at = Clock::get().expect("Should be able to get the clock from onchain").slot +
-            WITHDRAWAL_COOLDOWN_PERIOD;
+        // Record the current epoch so we can enforce the epoch-based delay
+        let current_epoch = Clock::get().expect("Should be able to get the clock from onchain").epoch;
 
-        // Update the Vault PDA to mark the account as closing
-        vault.closing_at = Some(closing_at);
+        // Update the Vault PDA to mark the withdrawal request
+        vault.withdrawal_epoch = Some(current_epoch);
 
-        msg!("Marked account for closure at {closing_at}");
+        msg!("Withdrawal initiated in epoch {current_epoch}; eligible from epoch {}", current_epoch + 1);
         Ok(())
     }
 
-    /// Completes the closure of an account that has previously initiated
-    /// closure passed the waiting period. Upon successful closure, all
-    /// funds in the vault are returned to the user and the vault PDA reaped.
+    /// Completes the withdrawal for an account that has previously initiated
+    /// closure. The withdrawal is only allowed in the epoch following the one
+    /// in which it was initiated, plus a margin of WITHDRAWAL_SETTLEMENT_SLOTS
+    /// slots from the start of that epoch to allow pending settlements to clear.
     pub fn finalize_closure(ctx: Context<FinalizeClosure>) -> Result<()> {
         let vault = &mut ctx.accounts.user_vault;
-        let current_slot = Clock::get().expect("Should be able to get the clock from onchain").slot;
+        let clock = Clock::get().expect("Should be able to get the clock from onchain");
 
-        // Make sure the account is eligible for closing
-        let Some(closing_at) = vault.closing_at else {
+        // Make sure a withdrawal was requested
+        let Some(withdrawal_epoch) = vault.withdrawal_epoch else {
             return Err(ErrorCode::ClosingNotInitiated.into());
         };
-        require!(current_slot >= closing_at, ErrorCode::UnripeForClosing);
+
+        // Must be in a strictly later epoch
+        require!(clock.epoch > withdrawal_epoch, ErrorCode::UnripeForClosing);
+
+        // Within that later epoch, enforce a slot margin so that any settlements
+        // that were submitted near the epoch boundary have time to land.
+        let epoch_schedule = EpochSchedule::get().expect("Should be able to get epoch schedule");
+        let epoch_start_slot = epoch_schedule.get_first_slot_in_epoch(clock.epoch);
+        let slots_into_epoch = clock.slot.saturating_sub(epoch_start_slot);
+        require!(slots_into_epoch >= WITHDRAWAL_SETTLEMENT_SLOTS, ErrorCode::UnripeForClosing);
 
         // Get account info for lamport manipulation
         let vault_account_info = vault.to_account_info();
@@ -252,12 +253,13 @@ pub struct UserVault {
     /// Owner of this vault
     pub owner: Pubkey,
 
-    /// Whether an account is in the process of being closed.
+    /// Whether an account is in the process of being withdrawn.
     /// Normal active accounts will store `None`.
     ///
-    /// Accounts that are being closed store a block (or slot?) number at which
-    /// the closure can be completed and deposit refund issued.
-    pub closing_at: Option<u64>,
+    /// Accounts that have initiated withdrawal store the epoch number in which
+    /// the withdrawal was requested. The withdrawal can only be finalized in a
+    /// later epoch, with a slot margin to allow pending settlements to complete.
+    pub withdrawal_epoch: Option<u64>,
 }
 
 #[error_code]
