@@ -59,11 +59,16 @@ describe("escrow contract", () => {
   }
 
   async function getEpochForTransaction(txSig: string): Promise<number> {
-    const tx = await provider.connection.getTransaction(txSig, {
-      commitment: "confirmed",
-      maxSupportedTransactionVersion: 0,
-    });
-    if (!tx) throw new Error("Transaction not found");
+    let tx = null;
+    for (let i = 0; i < 10; i++) {
+      tx = await provider.connection.getTransaction(txSig, {
+        commitment: "confirmed",
+        maxSupportedTransactionVersion: 0,
+      });
+      if (tx) break;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    if (!tx) throw new Error("Transaction not found after retries");
     const epochSchedule = await provider.connection.getEpochSchedule();
     return epochSchedule.getEpoch(tx.slot);
   }
@@ -423,10 +428,16 @@ describe("escrow contract", () => {
       // Wait for the epoch to roll over (requires testing feature + short slots_per_epoch)
       await waitForNextEpoch();
 
-      // Wait for the settlement slot margin (CLOSURE_SETTLEMENT_SLOTS).
-      await waitForSlot(
-        (await provider.connection.getSlot()) + CLOSURE_SETTLEMENT_SLOTS
-      );
+      // Wait until we're at least CLOSURE_SETTLEMENT_SLOTS into the current epoch
+      // (but not near the end, to avoid the tx landing in the next epoch).
+      let epochInfo = await provider.connection.getEpochInfo("confirmed");
+      while (
+        epochInfo.slotIndex < CLOSURE_SETTLEMENT_SLOTS ||
+        epochInfo.slotIndex > epochInfo.slotsInEpoch - 4
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        epochInfo = await provider.connection.getEpochInfo("confirmed");
+      }
 
       // Finalize the closure
       await program.methods.finalizeClosure().rpc();
