@@ -132,7 +132,7 @@ build:
 .PHONY: test test-doc build-doc
 
 test: test-doc # Run anchor tests
-	$(ANCHOR) test -- --features escrow-contract/testing
+	$(ANCHOR) test -- --features testing
 
 test-doc: # Run all documentation tests
 	$(CARGO) test --doc
