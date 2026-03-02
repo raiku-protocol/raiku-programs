@@ -1,6 +1,6 @@
 use anchor_lang::{prelude::*, system_program, Discriminator};
 
-declare_id!("4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK");
+declare_id!("ZXg7U1Jp2SQ4NEdzAW3F678CNjbkeS71GyVj6TesmJY");
 
 /// Tip Payment Program ID - used to verify destination accounts are valid tip PDAs
 pub const TIP_PAYMENT_PROGRAM_ID: Pubkey =
