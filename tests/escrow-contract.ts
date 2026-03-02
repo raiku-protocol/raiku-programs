@@ -4,8 +4,8 @@ import { Program } from "@coral-xyz/anchor";
 import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
 
-// Must match WITHDRAWAL_SETTLEMENT_SLOTS in the Rust contract
-const WITHDRAWAL_SETTLEMENT_SLOTS = 16;
+// Must match CLOSURE_SETTLEMENT_SLOTS in the Rust contract
+const CLOSURE_SETTLEMENT_SLOTS = 16;
 
 // Tip Payment Program ID - must match the constant in lib.rs
 const TIP_PAYMENT_PROGRAM_ID = new anchor.web3.PublicKey(
@@ -338,11 +338,11 @@ describe("escrow contract", () => {
         "Vault amount should not change"
       );
 
-      // Assert: the current epoch is stored as the withdrawal epoch
+      // Assert: the current epoch is stored as the closing epoch
       assert.equal(
-        vaultData.withdrawalEpoch.toNumber(),
+        vaultData.closingEpoch.toNumber(),
         epochInfo.epoch,
-        "Withdrawal epoch should be the epoch in which closure was initiated"
+        "Closing epoch should be the epoch in which closure was initiated"
       );
     });
 
@@ -416,9 +416,8 @@ describe("escrow contract", () => {
       // Wait for the epoch to roll over (requires testing feature + short slots_per_epoch)
       await waitForNextEpoch();
 
-      // Wait for the settlement slot margin (WITHDRAWAL_SETTLEMENT_SLOTS).
-      // With the `testing` feature, this is 0 slots so no extra wait is needed.
-      await waitForSlot((await provider.connection.getSlot()) + WITHDRAWAL_SETTLEMENT_SLOTS);
+      // Wait for the settlement slot margin (CLOSURE_SETTLEMENT_SLOTS).
+      await waitForSlot((await provider.connection.getSlot()) + CLOSURE_SETTLEMENT_SLOTS);
 
       // Finalize the closure
       await program.methods.finalizeClosure().rpc();
@@ -448,17 +447,17 @@ describe("escrow contract", () => {
       // Initiate closure
       await program.methods.initiateClosure().rpc();
 
-      // Verify withdrawal is pending
+      // Verify closure is pending
       let vaultData = await program.account.userVault.fetch(userVault);
-      assert.isNotNull(vaultData.withdrawalEpoch, "Withdrawal should be pending");
+      assert.isNotNull(vaultData.closingEpoch, "Closure should be pending");
 
       // Make a deposit
       const depositAmount = new anchor.BN(50 * anchor.web3.LAMPORTS_PER_SOL);
       await program.methods.deposit(depositAmount).rpc();
 
-      // Verify withdrawal is cancelled
+      // Verify closure is cancelled
       vaultData = await program.account.userVault.fetch(userVault);
-      assert.isNull(vaultData.withdrawalEpoch, "Withdrawal should be cancelled after deposit");
+      assert.isNull(vaultData.closingEpoch, "Closure should be cancelled after deposit");
     });
   });
 });
