@@ -37,10 +37,7 @@ describe("tip-distribution", () => {
   // Helper function to generate and fund a keypair
   async function generateAccount(lamports: number): Promise<Keypair> {
     const keypair = Keypair.generate();
-    const signature = await provider.connection.requestAirdrop(
-      keypair.publicKey,
-      lamports
-    );
+    const signature = await provider.connection.requestAirdrop(keypair.publicKey, lamports);
     await provider.connection.confirmTransaction(signature, "confirmed");
     return keypair;
   }
@@ -62,10 +59,7 @@ describe("tip-distribution", () => {
       0 // commission
     );
 
-    const lamports =
-      await provider.connection.getMinimumBalanceForRentExemption(
-        VoteProgram.space
-      );
+    const lamports = await provider.connection.getMinimumBalanceForRentExemption(VoteProgram.space);
 
     const tx = VoteProgram.createAccount({
       fromPubkey: validatorIdentity.publicKey,
@@ -92,10 +86,7 @@ describe("tip-distribution", () => {
   }
 
   // Helper function to derive TDA PDA
-  function deriveTdaPda(
-    voteAccountPubkey: PublicKey,
-    epoch: number
-  ): [PublicKey, number] {
+  function deriveTdaPda(voteAccountPubkey: PublicKey, epoch: number): [PublicKey, number] {
     return PublicKey.findProgramAddressSync(
       [
         Buffer.from("TIP_DISTRIBUTION_ACCOUNT"),
@@ -107,10 +98,7 @@ describe("tip-distribution", () => {
   }
 
   // Helper function to derive ClaimStatus PDA
-  function deriveClaimStatusPda(
-    claimant: PublicKey,
-    tdaPda: PublicKey
-  ): [PublicKey, number] {
+  function deriveClaimStatusPda(claimant: PublicKey, tdaPda: PublicKey): [PublicKey, number] {
     return PublicKey.findProgramAddressSync(
       [Buffer.from("CLAIM_STATUS"), claimant.toBuffer(), tdaPda.toBuffer()],
       program.programId
@@ -159,11 +147,8 @@ describe("tip-distribution", () => {
     root: Uint8Array;
     totalAmount: BN;
   }> {
-    const { validatorIdentity, voteAccount } =
-      await createValidatorAndVoteAccount();
-    const merkleRootUploadAuthority = await generateAccount(
-      1 * LAMPORTS_PER_SOL
-    );
+    const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
+    const merkleRootUploadAuthority = await generateAccount(1 * LAMPORTS_PER_SOL);
 
     const { tdaPda, epoch } = await initializeTDA(
       validatorIdentity,
@@ -525,8 +510,7 @@ describe("tip-distribution", () => {
 
   describe("initialize_tip_distribution_account", () => {
     it("initializes TDA with valid vote account", async () => {
-      const { validatorIdentity, voteAccount } =
-        await createValidatorAndVoteAccount();
+      const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
       const merkleRootUploadAuthority = Keypair.generate();
 
       const epochInfo = await provider.connection.getEpochInfo();
@@ -605,8 +589,7 @@ describe("tip-distribution", () => {
     });
 
     it("fails with wrong epoch", async () => {
-      const { validatorIdentity, voteAccount } =
-        await createValidatorAndVoteAccount();
+      const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
       const merkleRootUploadAuthority = Keypair.generate();
 
       const epochInfo = await provider.connection.getEpochInfo();
@@ -671,11 +654,8 @@ describe("tip-distribution", () => {
 
   describe("upload_merkle_root", () => {
     it("uploads merkle root successfully", async () => {
-      const { validatorIdentity, voteAccount } =
-        await createValidatorAndVoteAccount();
-      const merkleRootUploadAuthority = await generateAccount(
-        1 * LAMPORTS_PER_SOL
-      );
+      const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
+      const merkleRootUploadAuthority = await generateAccount(1 * LAMPORTS_PER_SOL);
 
       const { tdaPda, epoch } = await initializeTDA(
         validatorIdentity,
@@ -688,12 +668,7 @@ describe("tip-distribution", () => {
       const maxNumNodes = new BN(10);
 
       await program.methods
-        .uploadMerkleRoot(
-          Array.from(merkleRoot),
-          maxTotalClaim,
-          maxNumNodes,
-          new BN(epoch)
-        )
+        .uploadMerkleRoot(Array.from(merkleRoot), maxTotalClaim, maxNumNodes, new BN(epoch))
         .accounts({
           tipDistributionAccount: tdaPda,
           validatorVoteAccount: voteAccount.publicKey,
@@ -722,11 +697,8 @@ describe("tip-distribution", () => {
     });
 
     it("fails with unauthorized signer", async () => {
-      const { validatorIdentity, voteAccount } =
-        await createValidatorAndVoteAccount();
-      const merkleRootUploadAuthority = await generateAccount(
-        1 * LAMPORTS_PER_SOL
-      );
+      const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
+      const merkleRootUploadAuthority = await generateAccount(1 * LAMPORTS_PER_SOL);
       const wrongSigner = await generateAccount(1 * LAMPORTS_PER_SOL);
 
       const { tdaPda, epoch } = await initializeTDA(
@@ -759,11 +731,8 @@ describe("tip-distribution", () => {
     });
 
     it("fails when merkle root already uploaded", async () => {
-      const { validatorIdentity, voteAccount } =
-        await createValidatorAndVoteAccount();
-      const merkleRootUploadAuthority = await generateAccount(
-        1 * LAMPORTS_PER_SOL
-      );
+      const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
+      const merkleRootUploadAuthority = await generateAccount(1 * LAMPORTS_PER_SOL);
 
       const { tdaPda, epoch } = await initializeTDA(
         validatorIdentity,
@@ -854,13 +823,9 @@ describe("tip-distribution", () => {
         const claimant = await generateAccount(0.1 * LAMPORTS_PER_SOL);
         const claimAmount = new BN(1_000_000);
 
-        const entries: TreeNode[] = [
-          { claimant: claimant.publicKey, amount: claimAmount },
-        ];
+        const entries: TreeNode[] = [{ claimant: claimant.publicKey, amount: claimAmount }];
 
-        const { tdaPda, epoch, tree, root } = await setupWithMerkleRoot(
-          entries
-        );
+        const { tdaPda, epoch, tree, root } = await setupWithMerkleRoot(entries);
 
         const proof = tree.getProof(0);
         const proofNumbers = KeccakMerkleTree.proofToNumbers(proof);
@@ -871,14 +836,9 @@ describe("tip-distribution", () => {
           "Proof should verify locally"
         );
 
-        const [claimStatusPda] = deriveClaimStatusPda(
-          claimant.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda] = deriveClaimStatusPda(claimant.publicKey, tdaPda);
 
-        const claimantBalanceBefore = await provider.connection.getBalance(
-          claimant.publicKey
-        );
+        const claimantBalanceBefore = await provider.connection.getBalance(claimant.publicKey);
 
         await program.methods
           .claim(new BN(epoch), claimAmount, proofNumbers)
@@ -891,9 +851,7 @@ describe("tip-distribution", () => {
           })
           .rpc();
 
-        const claimantBalanceAfter = await provider.connection.getBalance(
-          claimant.publicKey
-        );
+        const claimantBalanceAfter = await provider.connection.getBalance(claimant.publicKey);
 
         // Verify claim was successful
         assert.equal(
@@ -903,9 +861,7 @@ describe("tip-distribution", () => {
         );
 
         // Verify claim status
-        const claimStatus = await program.account.claimStatus.fetch(
-          claimStatusPda
-        );
+        const claimStatus = await program.account.claimStatus.fetch(claimStatusPda);
         assert.equal(
           claimStatus.claimant.toString(),
           claimant.publicKey.toString(),
@@ -946,37 +902,21 @@ describe("tip-distribution", () => {
           { claimant: claimant2.publicKey, amount: amount2 },
         ];
 
-        const { tdaPda, epoch, tree, root } = await setupWithMerkleRoot(
-          entries
-        );
+        const { tdaPda, epoch, tree, root } = await setupWithMerkleRoot(entries);
 
         // Claim for claimant0
         const proof0 = tree.getProof(0);
-        const [claimStatusPda0] = deriveClaimStatusPda(
-          claimant0.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda0] = deriveClaimStatusPda(claimant0.publicKey, tdaPda);
 
         assert.isTrue(
-          KeccakMerkleTree.verifyClaim(
-            claimant0.publicKey,
-            amount0,
-            proof0,
-            root
-          ),
+          KeccakMerkleTree.verifyClaim(claimant0.publicKey, amount0, proof0, root),
           "Static verify should work for claimant0"
         );
 
-        const balance0Before = await provider.connection.getBalance(
-          claimant0.publicKey
-        );
+        const balance0Before = await provider.connection.getBalance(claimant0.publicKey);
 
         await program.methods
-          .claim(
-            new BN(epoch),
-            amount0,
-            KeccakMerkleTree.proofToNumbers(proof0)
-          )
+          .claim(new BN(epoch), amount0, KeccakMerkleTree.proofToNumbers(proof0))
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda0,
@@ -986,28 +926,17 @@ describe("tip-distribution", () => {
           })
           .rpc();
 
-        const balance0After = await provider.connection.getBalance(
-          claimant0.publicKey
-        );
+        const balance0After = await provider.connection.getBalance(claimant0.publicKey);
         assert.equal(balance0After - balance0Before, amount0.toNumber());
 
         // Claim for claimant1
         const proof1 = tree.getProof(1);
-        const [claimStatusPda1] = deriveClaimStatusPda(
-          claimant1.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda1] = deriveClaimStatusPda(claimant1.publicKey, tdaPda);
 
-        const balance1Before = await provider.connection.getBalance(
-          claimant1.publicKey
-        );
+        const balance1Before = await provider.connection.getBalance(claimant1.publicKey);
 
         await program.methods
-          .claim(
-            new BN(epoch),
-            amount1,
-            KeccakMerkleTree.proofToNumbers(proof1)
-          )
+          .claim(new BN(epoch), amount1, KeccakMerkleTree.proofToNumbers(proof1))
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda1,
@@ -1017,9 +946,7 @@ describe("tip-distribution", () => {
           })
           .rpc();
 
-        const balance1After = await provider.connection.getBalance(
-          claimant1.publicKey
-        );
+        const balance1After = await provider.connection.getBalance(claimant1.publicKey);
         assert.equal(balance1After - balance1Before, amount1.toNumber());
 
         // Verify TDA tracking after two claims
@@ -1041,29 +968,18 @@ describe("tip-distribution", () => {
         const payer = await generateAccount(1 * LAMPORTS_PER_SOL);
         const claimAmount = new BN(500_000);
 
-        const entries: TreeNode[] = [
-          { claimant: claimant.publicKey, amount: claimAmount },
-        ];
+        const entries: TreeNode[] = [{ claimant: claimant.publicKey, amount: claimAmount }];
 
         const { tdaPda, epoch, tree } = await setupWithMerkleRoot(entries);
 
         const proof = tree.getProof(0);
-        const [claimStatusPda] = deriveClaimStatusPda(
-          claimant.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda] = deriveClaimStatusPda(claimant.publicKey, tdaPda);
 
-        const payerBalanceBefore = await provider.connection.getBalance(
-          payer.publicKey
-        );
+        const payerBalanceBefore = await provider.connection.getBalance(payer.publicKey);
 
         // Payer pays for rent, but claimant receives funds
         await program.methods
-          .claim(
-            new BN(epoch),
-            claimAmount,
-            KeccakMerkleTree.proofToNumbers(proof)
-          )
+          .claim(new BN(epoch), claimAmount, KeccakMerkleTree.proofToNumbers(proof))
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda,
@@ -1074,9 +990,7 @@ describe("tip-distribution", () => {
           .signers([payer])
           .rpc();
 
-        const payerBalanceAfter = await provider.connection.getBalance(
-          payer.publicKey
-        );
+        const payerBalanceAfter = await provider.connection.getBalance(payer.publicKey);
 
         // Payer should have paid for rent
         assert.isBelow(
@@ -1086,9 +1000,7 @@ describe("tip-distribution", () => {
         );
 
         // Verify claim status payer relationship
-        const claimStatus = await program.account.claimStatus.fetch(
-          claimStatusPda
-        );
+        const claimStatus = await program.account.claimStatus.fetch(claimStatusPda);
         assert.equal(
           claimStatus.claimant.toString(),
           claimant.publicKey.toString(),
@@ -1102,25 +1014,16 @@ describe("tip-distribution", () => {
         const claimant = await generateAccount(0.1 * LAMPORTS_PER_SOL);
         const claimAmount = new BN(1_000_000);
 
-        const entries: TreeNode[] = [
-          { claimant: claimant.publicKey, amount: claimAmount },
-        ];
+        const entries: TreeNode[] = [{ claimant: claimant.publicKey, amount: claimAmount }];
 
         const { tdaPda, epoch, tree } = await setupWithMerkleRoot(entries);
 
         const proof = tree.getProof(0);
-        const [claimStatusPda] = deriveClaimStatusPda(
-          claimant.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda] = deriveClaimStatusPda(claimant.publicKey, tdaPda);
 
         // First claim succeeds
         await program.methods
-          .claim(
-            new BN(epoch),
-            claimAmount,
-            KeccakMerkleTree.proofToNumbers(proof)
-          )
+          .claim(new BN(epoch), claimAmount, KeccakMerkleTree.proofToNumbers(proof))
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda,
@@ -1133,11 +1036,7 @@ describe("tip-distribution", () => {
         // Second claim fails because ClaimStatus PDA already exists
         try {
           await program.methods
-            .claim(
-              new BN(epoch),
-              claimAmount,
-              KeccakMerkleTree.proofToNumbers(proof)
-            )
+            .claim(new BN(epoch), claimAmount, KeccakMerkleTree.proofToNumbers(proof))
             .accounts({
               tipDistributionAccount: tdaPda,
               claimStatus: claimStatusPda,
@@ -1171,18 +1070,11 @@ describe("tip-distribution", () => {
 
         // Use proof for claimant1 but try to claim as claimant0
         const wrongProof = tree.getProof(1);
-        const [claimStatusPda] = deriveClaimStatusPda(
-          claimant0.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda] = deriveClaimStatusPda(claimant0.publicKey, tdaPda);
 
         try {
           await program.methods
-            .claim(
-              new BN(epoch),
-              amount0,
-              KeccakMerkleTree.proofToNumbers(wrongProof)
-            )
+            .claim(new BN(epoch), amount0, KeccakMerkleTree.proofToNumbers(wrongProof))
             .accounts({
               tipDistributionAccount: tdaPda,
               claimStatus: claimStatusPda,
@@ -1202,25 +1094,16 @@ describe("tip-distribution", () => {
         const correctAmount = new BN(1_000_000);
         const wrongAmount = new BN(2_000_000);
 
-        const entries: TreeNode[] = [
-          { claimant: claimant.publicKey, amount: correctAmount },
-        ];
+        const entries: TreeNode[] = [{ claimant: claimant.publicKey, amount: correctAmount }];
 
         const { tdaPda, epoch, tree } = await setupWithMerkleRoot(entries);
 
         const proof = tree.getProof(0);
-        const [claimStatusPda] = deriveClaimStatusPda(
-          claimant.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda] = deriveClaimStatusPda(claimant.publicKey, tdaPda);
 
         try {
           await program.methods
-            .claim(
-              new BN(epoch),
-              wrongAmount,
-              KeccakMerkleTree.proofToNumbers(proof)
-            )
+            .claim(new BN(epoch), wrongAmount, KeccakMerkleTree.proofToNumbers(proof))
             .accounts({
               tipDistributionAccount: tdaPda,
               claimStatus: claimStatusPda,
@@ -1240,25 +1123,16 @@ describe("tip-distribution", () => {
         const fakeClaimant = await generateAccount(0.1 * LAMPORTS_PER_SOL);
         const claimAmount = new BN(1_000_000);
 
-        const entries: TreeNode[] = [
-          { claimant: realClaimant.publicKey, amount: claimAmount },
-        ];
+        const entries: TreeNode[] = [{ claimant: realClaimant.publicKey, amount: claimAmount }];
 
         const { tdaPda, epoch, tree } = await setupWithMerkleRoot(entries);
 
         const proof = tree.getProof(0);
-        const [claimStatusPda] = deriveClaimStatusPda(
-          fakeClaimant.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda] = deriveClaimStatusPda(fakeClaimant.publicKey, tdaPda);
 
         try {
           await program.methods
-            .claim(
-              new BN(epoch),
-              claimAmount,
-              KeccakMerkleTree.proofToNumbers(proof)
-            )
+            .claim(new BN(epoch), claimAmount, KeccakMerkleTree.proofToNumbers(proof))
             .accounts({
               tipDistributionAccount: tdaPda,
               claimStatus: claimStatusPda,
@@ -1296,18 +1170,11 @@ describe("tip-distribution", () => {
           return p;
         });
 
-        const [claimStatusPda] = deriveClaimStatusPda(
-          claimant.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda] = deriveClaimStatusPda(claimant.publicKey, tdaPda);
 
         try {
           await program.methods
-            .claim(
-              new BN(epoch),
-              claimAmount,
-              KeccakMerkleTree.proofToNumbers(tamperedProof)
-            )
+            .claim(new BN(epoch), claimAmount, KeccakMerkleTree.proofToNumbers(tamperedProof))
             .accounts({
               tipDistributionAccount: tdaPda,
               claimStatus: claimStatusPda,
@@ -1344,16 +1211,9 @@ describe("tip-distribution", () => {
         assert.equal(tda.merkleRoot.numNodesClaimed.toNumber(), 0);
 
         // Claim first
-        const [claimStatusPda0] = deriveClaimStatusPda(
-          claimant0.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda0] = deriveClaimStatusPda(claimant0.publicKey, tdaPda);
         await program.methods
-          .claim(
-            new BN(epoch),
-            amount0,
-            KeccakMerkleTree.proofToNumbers(tree.getProof(0))
-          )
+          .claim(new BN(epoch), amount0, KeccakMerkleTree.proofToNumbers(tree.getProof(0)))
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda0,
@@ -1372,16 +1232,9 @@ describe("tip-distribution", () => {
         assert.equal(tda.merkleRoot.numNodesClaimed.toNumber(), 1);
 
         // Claim second
-        const [claimStatusPda1] = deriveClaimStatusPda(
-          claimant1.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda1] = deriveClaimStatusPda(claimant1.publicKey, tdaPda);
         await program.methods
-          .claim(
-            new BN(epoch),
-            amount1,
-            KeccakMerkleTree.proofToNumbers(tree.getProof(1))
-          )
+          .claim(new BN(epoch), amount1, KeccakMerkleTree.proofToNumbers(tree.getProof(1)))
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda1,
@@ -1412,11 +1265,8 @@ describe("tip-distribution", () => {
           { claimant: claimant1.publicKey, amount: amount1 },
         ];
 
-        const { validatorIdentity, voteAccount } =
-          await createValidatorAndVoteAccount();
-        const merkleRootUploadAuthority = await generateAccount(
-          1 * LAMPORTS_PER_SOL
-        );
+        const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
+        const merkleRootUploadAuthority = await generateAccount(1 * LAMPORTS_PER_SOL);
 
         const { tdaPda, epoch } = await initializeTDA(
           validatorIdentity,
@@ -1454,16 +1304,9 @@ describe("tip-distribution", () => {
           .rpc();
 
         // First claim succeeds
-        const [claimStatusPda0] = deriveClaimStatusPda(
-          claimant0.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda0] = deriveClaimStatusPda(claimant0.publicKey, tdaPda);
         await program.methods
-          .claim(
-            new BN(epoch),
-            amount0,
-            KeccakMerkleTree.proofToNumbers(tree.getProof(0))
-          )
+          .claim(new BN(epoch), amount0, KeccakMerkleTree.proofToNumbers(tree.getProof(0)))
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda0,
@@ -1474,17 +1317,10 @@ describe("tip-distribution", () => {
           .rpc();
 
         // Second claim fails - would exceed max_total_claim
-        const [claimStatusPda1] = deriveClaimStatusPda(
-          claimant1.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda1] = deriveClaimStatusPda(claimant1.publicKey, tdaPda);
         try {
           await program.methods
-            .claim(
-              new BN(epoch),
-              amount1,
-              KeccakMerkleTree.proofToNumbers(tree.getProof(1))
-            )
+            .claim(new BN(epoch), amount1, KeccakMerkleTree.proofToNumbers(tree.getProof(1)))
             .accounts({
               tipDistributionAccount: tdaPda,
               claimStatus: claimStatusPda1,
@@ -1511,11 +1347,8 @@ describe("tip-distribution", () => {
           { claimant: claimant1.publicKey, amount: amount1 },
         ];
 
-        const { validatorIdentity, voteAccount } =
-          await createValidatorAndVoteAccount();
-        const merkleRootUploadAuthority = await generateAccount(
-          1 * LAMPORTS_PER_SOL
-        );
+        const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
+        const merkleRootUploadAuthority = await generateAccount(1 * LAMPORTS_PER_SOL);
 
         const { tdaPda, epoch } = await initializeTDA(
           validatorIdentity,
@@ -1551,16 +1384,9 @@ describe("tip-distribution", () => {
           .rpc();
 
         // First claim succeeds
-        const [claimStatusPda0] = deriveClaimStatusPda(
-          claimant0.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda0] = deriveClaimStatusPda(claimant0.publicKey, tdaPda);
         await program.methods
-          .claim(
-            new BN(epoch),
-            amount0,
-            KeccakMerkleTree.proofToNumbers(tree.getProof(0))
-          )
+          .claim(new BN(epoch), amount0, KeccakMerkleTree.proofToNumbers(tree.getProof(0)))
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda0,
@@ -1571,17 +1397,10 @@ describe("tip-distribution", () => {
           .rpc();
 
         // Second claim fails - would exceed max_num_nodes
-        const [claimStatusPda1] = deriveClaimStatusPda(
-          claimant1.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda1] = deriveClaimStatusPda(claimant1.publicKey, tdaPda);
         try {
           await program.methods
-            .claim(
-              new BN(epoch),
-              amount1,
-              KeccakMerkleTree.proofToNumbers(tree.getProof(1))
-            )
+            .claim(new BN(epoch), amount1, KeccakMerkleTree.proofToNumbers(tree.getProof(1)))
             .accounts({
               tipDistributionAccount: tdaPda,
               claimStatus: claimStatusPda1,
@@ -1599,11 +1418,8 @@ describe("tip-distribution", () => {
 
     describe("merkle root requirements", () => {
       it("fails when no merkle root uploaded", async () => {
-        const { validatorIdentity, voteAccount } =
-          await createValidatorAndVoteAccount();
-        const merkleRootUploadAuthority = await generateAccount(
-          1 * LAMPORTS_PER_SOL
-        );
+        const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
+        const merkleRootUploadAuthority = await generateAccount(1 * LAMPORTS_PER_SOL);
         const claimant = await generateAccount(0.1 * LAMPORTS_PER_SOL);
 
         const { tdaPda, epoch } = await initializeTDA(
@@ -1612,10 +1428,7 @@ describe("tip-distribution", () => {
           merkleRootUploadAuthority.publicKey
         );
 
-        const [claimStatusPda] = deriveClaimStatusPda(
-          claimant.publicKey,
-          tdaPda
-        );
+        const [claimStatusPda] = deriveClaimStatusPda(claimant.publicKey, tdaPda);
         const fakeProof: number[][] = [];
 
         try {
@@ -1656,11 +1469,7 @@ describe("tip-distribution", () => {
 
       // Derive ClaimStatus PDA
       const [claimStatusPda] = anchor.web3.PublicKey.findProgramAddressSync(
-        [
-          Buffer.from("CLAIM_STATUS"),
-          claimant.publicKey.toBuffer(),
-          tdaPda.toBuffer(),
-        ],
+        [Buffer.from("CLAIM_STATUS"), claimant.publicKey.toBuffer(), tdaPda.toBuffer()],
         program.programId
       );
 
@@ -1704,11 +1513,7 @@ describe("tip-distribution", () => {
 
       // Derive ClaimStatus PDA
       const [claimStatusPda] = anchor.web3.PublicKey.findProgramAddressSync(
-        [
-          Buffer.from("CLAIM_STATUS"),
-          claimant.publicKey.toBuffer(),
-          tdaPda.toBuffer(),
-        ],
+        [Buffer.from("CLAIM_STATUS"), claimant.publicKey.toBuffer(), tdaPda.toBuffer()],
         program.programId
       );
 
