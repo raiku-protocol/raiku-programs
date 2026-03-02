@@ -38,7 +38,7 @@ jobs:
       - name: Build
         run: anchor build
       - name: Run tests
-        run: anchor test
+        run: anchor test -- --features testing
       - name: Validate
         run: ./scripts/validate-idl.sh escrow-contract
       - name: Validate

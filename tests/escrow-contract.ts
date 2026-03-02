@@ -4,9 +4,8 @@ import { Program } from "@coral-xyz/anchor";
 import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
 
-// Must match WITHDRAWAL_COOLDOWN_PERIOD in the Rust contract
-// AUCTION_DURATION (100) + LOOKAHEAD_SLOTS (150) + CLOSURE_DETECTION_BUFFER (50)
-const CLOSING_PERIOD = 300;
+// Must match CLOSURE_SETTLEMENT_SLOTS in the Rust contract
+const CLOSURE_SETTLEMENT_SLOTS = 16;
 
 // Tip Payment Program ID - must match the constant in lib.rs
 const TIP_PAYMENT_PROGRAM_ID = new anchor.web3.PublicKey(
@@ -56,6 +55,15 @@ describe("escrow contract", () => {
     while (currentSlot < targetSlot) {
       await new Promise((resolve) => setTimeout(resolve, 400));
       currentSlot = await provider.connection.getSlot();
+    }
+  }
+
+  async function waitForNextEpoch(): Promise<void> {
+    const { epoch } = await provider.connection.getEpochInfo();
+    let current = epoch;
+    while (current <= epoch) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      ({ epoch: current } = await provider.connection.getEpochInfo());
     }
   }
 
@@ -312,14 +320,14 @@ describe("escrow contract", () => {
 
       const vaultInitialSol = await provider.connection.getBalance(userVault);
 
-      // Execute the initiate_closure instruction, and record the slot
+      // Execute the initiate_closure instruction and record the epoch
       const txSig = await program.methods
         .initiateClosure()
         .rpc();
-      let confirmation = await provider.connection.confirmTransaction(txSig);
-      const slotProcessed = confirmation.context.slot;
+      await provider.connection.confirmTransaction(txSig);
+      const epochInfo = await provider.connection.getEpochInfo();
 
-      // Record the final vault balance and slot
+      // Record the final vault balance and vault state
       const vaultFinalSol = await provider.connection.getBalance(userVault);
       const vaultData = await program.account.userVault.fetch(userVault);
 
@@ -330,11 +338,11 @@ describe("escrow contract", () => {
         "Vault amount should not change"
       );
 
-      // Assert: proper closing slot was stored
+      // Assert: the current epoch is stored as the closing epoch
       assert.equal(
-        vaultData.closingAt.toNumber(),
-        slotProcessed + CLOSING_PERIOD,
-        "Closing slot should be current slot plus cooldown period"
+        vaultData.closingEpoch.toNumber(),
+        epochInfo.epoch,
+        "Closing epoch should be the epoch in which closure was initiated"
       );
     });
 
@@ -361,39 +369,11 @@ describe("escrow contract", () => {
     });
   });
 
-  describe.skip("finalize_closure", () => {
+  describe("finalize_closure", () => {
     beforeEach(async () => {
       // Deposit to ensure vault exists and any pending closure is cancelled
       const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
       await program.methods.deposit(depositAmount).rpc();
-    });
-
-    it("Successfully closes account and returns funds", async () => {
-      const userInitialSol = await provider.connection.getBalance(user);
-      const vaultInitialSol = await provider.connection.getBalance(userVault);
-
-      // Initiate closure
-      const txSig = await program.methods.initiateClosure().rpc();
-      const confirmation = await provider.connection.confirmTransaction(txSig);
-      const closingSlot = confirmation.context.slot + CLOSING_PERIOD;
-
-      // Wait for the cooldown period to pass
-      await waitForSlot(closingSlot);
-
-      // Finalize the closure
-      await program.methods.finalizeClosure().rpc();
-
-      // Verify vault account is closed (no longer exists)
-      const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
-      assert.isNull(vaultAccountInfo, "Vault account should be closed");
-
-      // Verify user got their funds back (minus transaction fees)
-      const userFinalSol = await provider.connection.getBalance(user);
-      assert.isAbove(
-        userFinalSol,
-        userInitialSol - 20000, // Allow for transaction fees
-        "User should have received funds back"
-      );
     });
 
     it("Fails when closure not initiated", async () => {
@@ -409,11 +389,11 @@ describe("escrow contract", () => {
       }
     });
 
-    it("Fails when cooldown period has not elapsed", async () => {
+    it("Fails when still in same epoch (or before settlement margin)", async () => {
       // Initiate closure
       await program.methods.initiateClosure().rpc();
 
-      // Try to finalize immediately (before cooldown)
+      // Try to finalize immediately (same epoch, no margin elapsed)
       try {
         await program.methods.finalizeClosure().rpc();
         assert.fail("Should have failed with UnripeForClosing");
@@ -424,6 +404,35 @@ describe("escrow contract", () => {
           "Should fail with UnripeForClosing error"
         );
       }
+    });
+
+    it("Successfully closes account and returns funds after next epoch", async () => {
+      const userInitialSol = await provider.connection.getBalance(user);
+      const vaultInitialSol = await provider.connection.getBalance(userVault);
+
+      // Initiate closure
+      await program.methods.initiateClosure().rpc();
+
+      // Wait for the epoch to roll over (requires testing feature + short slots_per_epoch)
+      await waitForNextEpoch();
+
+      // Wait for the settlement slot margin (CLOSURE_SETTLEMENT_SLOTS).
+      await waitForSlot((await provider.connection.getSlot()) + CLOSURE_SETTLEMENT_SLOTS);
+
+      // Finalize the closure
+      await program.methods.finalizeClosure().rpc();
+
+      // Verify vault account is closed (no longer exists)
+      const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
+      assert.isNull(vaultAccountInfo, "Vault account should be closed");
+
+      // Verify user received their vault balance back (minus tx fees)
+      const userFinalSol = await provider.connection.getBalance(user);
+      assert.isAbove(
+        userFinalSol,
+        userInitialSol + vaultInitialSol - 50000, // Allow for tx fees
+        "User should have received vault funds back"
+      );
     });
   });
 
@@ -440,7 +449,7 @@ describe("escrow contract", () => {
 
       // Verify closure is pending
       let vaultData = await program.account.userVault.fetch(userVault);
-      assert.isNotNull(vaultData.closingAt, "Closure should be pending");
+      assert.isNotNull(vaultData.closingEpoch, "Closure should be pending");
 
       // Make a deposit
       const depositAmount = new anchor.BN(50 * anchor.web3.LAMPORTS_PER_SOL);
@@ -448,7 +457,7 @@ describe("escrow contract", () => {
 
       // Verify closure is cancelled
       vaultData = await program.account.userVault.fetch(userVault);
-      assert.isNull(vaultData.closingAt, "Closure should be cancelled after deposit");
+      assert.isNull(vaultData.closingEpoch, "Closure should be cancelled after deposit");
     });
   });
 });
