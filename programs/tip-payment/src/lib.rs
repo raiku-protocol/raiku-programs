@@ -6,7 +6,7 @@ use solana_sdk_ids::{
     secp256r1_program, sysvar,
 };
 
-declare_id!("3FUZ2qcHUebKbRCJCaYEHffYBbXjL8tJxHx36GcihXcw");
+declare_id!("2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX");
 
 pub const CONFIG_ACCOUNT_SEED: &[u8] = b"CONFIG_ACCOUNT";
 pub const TIP_ACCOUNT_SEED_0: &[u8] = b"TIP_ACCOUNT_0";

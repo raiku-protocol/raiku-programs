@@ -1,6 +1,7 @@
 # Raiku Programs
 
-Solana smart contracts for the Raiku protocol, built using the Anchor framework. Currently includes the escrow contract for managing SOL escrow deposits in the marketplace.
+Solana smart contracts for the Raiku protocol, built using the Anchor framework. Currently includes the escrow contract
+for managing SOL escrow deposits in the marketplace.
 
 ## Prerequisites
 
@@ -39,11 +40,9 @@ yarn lint             # Check TypeScript formatting
 
 | Program            | Address                                        | Description                                     |
 |--------------------|------------------------------------------------|-------------------------------------------------|
-| `escrow-contract`  | `4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK` | Manages SOL escrow deposits for the marketplace |
-| `tip-distribution` | `49dhf8Gf1KDqDQ8UeWe6mc9ZJ9wjzwisTkGZjZNQCgKz` | Tip distribution for validators and stakers     |
-| `tip-payment`      | `3FUZ2qcHUebKbRCJCaYEHffYBbXjL8tJxHx36GcihXcw` | Tip payments for intra-slot                     |
-
-
+| `escrow-contract`  | `ZXg7U1Jp2SQ4NEdzAW3F678CNjbkeS71GyVj6TesmJY`  | Manages SOL escrow deposits for the marketplace |
+| `tip-distribution` | `ACtcK99427U2aqQN8LqJx286fHoTX3kTM6VxFogw2qew` | Tip distribution for validators and stakers     |
+| `tip-payment`      | `2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX` | Tip payments for intra-slot                     |
 
 ### Initialization after new validator
 

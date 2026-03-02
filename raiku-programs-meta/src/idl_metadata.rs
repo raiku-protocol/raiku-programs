@@ -1,6 +1,6 @@
 #![allow(non_snake_case)]
 pub mod escrow_contract {
-  pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("4FB6wE3PLQS77we7Xw6gynJyMdMn1W3k1pNyHGXtF6JK");
+  pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("ZXg7U1Jp2SQ4NEdzAW3F678CNjbkeS71GyVj6TesmJY");
   pub mod instructions {
     pub mod deposit {
       pub const DISCRIMINATOR: [u8; 8] = [242, 35, 198, 137, 82, 225, 242, 182];
@@ -22,7 +22,7 @@ pub mod escrow_contract {
   }
 }
 pub mod tip_distribution {
-  pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("49dhf8Gf1KDqDQ8UeWe6mc9ZJ9wjzwisTkGZjZNQCgKz");
+  pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("ACtcK99427U2aqQN8LqJx286fHoTX3kTM6VxFogw2qew");
   pub mod instructions {
     pub mod claim {
       pub const DISCRIMINATOR: [u8; 8] = [62, 198, 214, 193, 213, 159, 108, 210];
@@ -59,7 +59,7 @@ pub mod tip_distribution {
   }
 }
 pub mod tip_payment {
-  pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("3FUZ2qcHUebKbRCJCaYEHffYBbXjL8tJxHx36GcihXcw");
+  pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX");
   pub mod instructions {
     pub mod change_block_builder {
       pub const DISCRIMINATOR: [u8; 8] = [134, 80, 38, 137, 165, 21, 114, 123];
