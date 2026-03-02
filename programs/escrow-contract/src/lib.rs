@@ -32,7 +32,7 @@ pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
 #[cfg(not(feature = "testing"))]
 pub const WITHDRAWAL_SETTLEMENT_SLOTS: u64 = 256;
 #[cfg(feature = "testing")]
-pub const WITHDRAWAL_SETTLEMENT_SLOTS: u64 = 32;
+pub const WITHDRAWAL_SETTLEMENT_SLOTS: u64 = 16;
 
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account_key: &Pubkey) -> bool {

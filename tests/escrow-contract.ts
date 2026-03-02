@@ -5,7 +5,7 @@ import { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
 
 // Must match WITHDRAWAL_SETTLEMENT_SLOTS in the Rust contract
-const WITHDRAWAL_SETTLEMENT_SLOTS = 32;
+const WITHDRAWAL_SETTLEMENT_SLOTS = 16;
 
 // Tip Payment Program ID - must match the constant in lib.rs
 const TIP_PAYMENT_PROGRAM_ID = new anchor.web3.PublicKey(
