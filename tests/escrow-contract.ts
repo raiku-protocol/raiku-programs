@@ -58,6 +58,21 @@ describe("escrow contract", () => {
     }
   }
 
+  async function getEpochForTransaction(txSig: string): Promise<number> {
+    let tx = null;
+    for (let i = 0; i < 10; i++) {
+      tx = await provider.connection.getTransaction(txSig, {
+        commitment: "confirmed",
+        maxSupportedTransactionVersion: 0,
+      });
+      if (tx) break;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    if (!tx) throw new Error("Transaction not found after retries");
+    const epochSchedule = await provider.connection.getEpochSchedule();
+    return epochSchedule.getEpoch(tx.slot);
+  }
+
   async function waitForNextEpoch(): Promise<void> {
     const { epoch } = await provider.connection.getEpochInfo();
     let current = epoch;
@@ -86,9 +101,7 @@ describe("escrow contract", () => {
 
       // Fetch final balances and calculate rent exemption
       const userFinalSol = await provider.connection.getBalance(user);
-      const vaultFinalSol = await provider.connection.getBalance(
-        userVault
-      );
+      const vaultFinalSol = await provider.connection.getBalance(userVault);
       const vaultAccountInfo = await provider.connection.getAccountInfo(
         userVault
       );
@@ -309,7 +322,6 @@ describe("escrow contract", () => {
   });
 
   describe("initiate_closure", () => {
-
     beforeEach(async () => {
       // Deposit to ensure vault exists and any pending closure is cancelled
       const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
@@ -317,15 +329,12 @@ describe("escrow contract", () => {
     });
 
     it("Successfully initiates account closure", async () => {
-
       const vaultInitialSol = await provider.connection.getBalance(userVault);
 
       // Execute the initiate_closure instruction and record the epoch
-      const txSig = await program.methods
-        .initiateClosure()
-        .rpc();
+      const txSig = await program.methods.initiateClosure().rpc();
       await provider.connection.confirmTransaction(txSig);
-      const epochInfo = await provider.connection.getEpochInfo();
+      const txEpoch = await getEpochForTransaction(txSig);
 
       // Record the final vault balance and vault state
       const vaultFinalSol = await provider.connection.getBalance(userVault);
@@ -341,23 +350,19 @@ describe("escrow contract", () => {
       // Assert: the current epoch is stored as the closing epoch
       assert.equal(
         vaultData.closingEpoch.toNumber(),
-        epochInfo.epoch,
+        txEpoch,
         "Closing epoch should be the epoch in which closure was initiated"
       );
     });
 
     it("Fails when account is already marked for closure", async () => {
       // Initiate closure once
-      const txSig = await program.methods
-        .initiateClosure()
-        .rpc();
+      const txSig = await program.methods.initiateClosure().rpc();
       await provider.connection.confirmTransaction(txSig);
 
       // Second initiation should fail
       try {
-        await program.methods
-          .initiateClosure()
-          .rpc();
+        await program.methods.initiateClosure().rpc();
         assert.fail("Should have failed with AlreadyClosing");
       } catch (err) {
         assert.include(
@@ -390,6 +395,13 @@ describe("escrow contract", () => {
     });
 
     it("Fails when still in same epoch (or before settlement margin)", async () => {
+      // If we're near the epoch boundary, wait for the next epoch so the
+      // epoch doesn't roll over between initiateClosure and finalizeClosure.
+      let epochInfo = await provider.connection.getEpochInfo("confirmed");
+      if (epochInfo.slotIndex > epochInfo.slotsInEpoch - 4) {
+        await waitForNextEpoch();
+      }
+
       // Initiate closure
       await program.methods.initiateClosure().rpc();
 
@@ -416,14 +428,24 @@ describe("escrow contract", () => {
       // Wait for the epoch to roll over (requires testing feature + short slots_per_epoch)
       await waitForNextEpoch();
 
-      // Wait for the settlement slot margin (CLOSURE_SETTLEMENT_SLOTS).
-      await waitForSlot((await provider.connection.getSlot()) + CLOSURE_SETTLEMENT_SLOTS);
+      // Wait until we're at least CLOSURE_SETTLEMENT_SLOTS into the current epoch
+      // (but not near the end, to avoid the tx landing in the next epoch).
+      let epochInfo = await provider.connection.getEpochInfo("confirmed");
+      while (
+        epochInfo.slotIndex < CLOSURE_SETTLEMENT_SLOTS ||
+        epochInfo.slotIndex > epochInfo.slotsInEpoch - 4
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        epochInfo = await provider.connection.getEpochInfo("confirmed");
+      }
 
       // Finalize the closure
       await program.methods.finalizeClosure().rpc();
 
       // Verify vault account is closed (no longer exists)
-      const vaultAccountInfo = await provider.connection.getAccountInfo(userVault);
+      const vaultAccountInfo = await provider.connection.getAccountInfo(
+        userVault
+      );
       assert.isNull(vaultAccountInfo, "Vault account should be closed");
 
       // Verify user received their vault balance back (minus tx fees)
@@ -457,7 +479,10 @@ describe("escrow contract", () => {
 
       // Verify closure is cancelled
       vaultData = await program.account.userVault.fetch(userVault);
-      assert.isNull(vaultData.closingEpoch, "Closure should be cancelled after deposit");
+      assert.isNull(
+        vaultData.closingEpoch,
+        "Closure should be cancelled after deposit"
+      );
     });
   });
 });
