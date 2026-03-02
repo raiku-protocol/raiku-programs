@@ -1,18 +1,18 @@
 pub const TIP_ACCOUNTS: [(solana_pubkey::Pubkey, u8); 8] = [
-  (solana_pubkey::pubkey!("DHk2NyQcjwMMZBR5G2AWUwGzVPhdCfs9KJgEXuB3A4Ss"), 252),
-  (solana_pubkey::pubkey!("6tMc51PdAkxFK9mJJka7TqqkJsezC1Zvg1XPDLBa3wVv"), 253),
-  (solana_pubkey::pubkey!("9nPYyVGSFy92kUT45QXKZw6XzY1mmAUMHM4EYChy3pyp"), 255),
-  (solana_pubkey::pubkey!("CerwEKxUz2deBx6j7WZ3T3Q8kkTv5vNrUXJ3bQQV7fUj"), 255),
-  (solana_pubkey::pubkey!("7qXsQnFN6Tt5haVgjDJYuFzkPHKWWxza2BycTAJctPTW"), 255),
-  (solana_pubkey::pubkey!("DCPNfX5uSqRs9dfyZMMdvPKNG6ge9hL3fPdREmRaLiYc"), 255),
-  (solana_pubkey::pubkey!("oJTxK21i2BV8azYe7ADJX7zNitdBVmyE12YXAAPoGuz"), 255),
-  (solana_pubkey::pubkey!("BMa9xFNRfnofzrr5EB6db5g95B73SqoocVD37PAgQ8EY"), 255),
+  (solana_pubkey::pubkey!("Ft2rsPoySMH2UTARxEur8kSAS2no59WdNyMhQj8Ys1nh"), 255),
+  (solana_pubkey::pubkey!("Ch1f5y6mJVcJFtwooaxw3dLvN86KTpijpoCrJjLytEx5"), 255),
+  (solana_pubkey::pubkey!("FB97VBYQJZGosNLvFPDP9HB4db8H998B51uwAZs4a7Ph"), 253),
+  (solana_pubkey::pubkey!("4LR2C9j1UHXiGkda4EVT1BXC6RJuHAiYY3rYCYihbrAz"), 255),
+  (solana_pubkey::pubkey!("DZ1YvuyCrZXMD6tTzBXr2r5f5wimmFHgAREZMsQqnMpk"), 254),
+  (solana_pubkey::pubkey!("9oJoM4vkx9a4HNfKNkZ94wk2PoYNk1YvEo2qRvH1RiXr"), 254),
+  (solana_pubkey::pubkey!("32PQgBd9AjD81PnAawffTdcd4U4bL17DWbivqnpRNctL"), 253),
+  (solana_pubkey::pubkey!("C34LvUyitLFRAQVh8z2P5eKE3JjscqzfdGJjWLPDcLC1"), 254),
 ];
 pub const TIP_PAYMENT_CONFIG_ACCOUNT: (solana_pubkey::Pubkey, u8) = 
-  (solana_pubkey::pubkey!("3SQ5t5mcti2VKdjpwwhyZC1naMHw74JahUa2t3Q2Fi8Y"), 255);
+  (solana_pubkey::pubkey!("E2GdYQfPKg8RouQgnxbRx6F3WHwMJCrZcn8ULUBSH51N"), 255);
 pub const TIP_DISTRIBUTION_CONFIG_ACCOUNT: (solana_pubkey::Pubkey, u8) = 
-  (solana_pubkey::pubkey!("ihTtybAnVyLiAtxk5o8jiHF4HzLf6iV3LNnaEocEuUc"), 251);
+  (solana_pubkey::pubkey!("9fUsLNoGCP3NjEHaE1fimVEtDYGR6BaWC33D2hZRPFu9"), 254);
 pub const TIP_DISTRIBUTION_ACCOUNT: (solana_pubkey::Pubkey, u8) = 
-  (solana_pubkey::pubkey!("4yPvB7j8tVTLro5Eb16PB5Ghv66DtNSvBHeBVcCTR21z"), 253);
+  (solana_pubkey::pubkey!("4aWC2dFqHC2RVfSXcKF3ChqNy9QAJQkSccpzEt72Lunv"), 255);
 pub const TIP_DISTRIBUTION_CLAIM_STATUS_ACCOUNT: (solana_pubkey::Pubkey, u8) = 
-  (solana_pubkey::pubkey!("2TDGgbKKqFxHtxeG8ZsxsVo6U9ueQ6SYKAa9aScF7yTt"), 255);
+  (solana_pubkey::pubkey!("568u1HXq26y64Uu22UWaMKyc43rDa7Hum8QkKsY9yVgB"), 255);
