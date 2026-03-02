@@ -76,9 +76,10 @@
     {
       "name": "finalize_closure",
       "docs": [
-        "Completes the closure of an account that has previously initiated",
-        "closure passed the waiting period. Upon successful closure, all",
-        "funds in the vault are returned to the user and the vault PDA reaped."
+        "Completes the withdrawal for an account that has previously initiated",
+        "closure. The withdrawal is only allowed in the epoch following the one",
+        "in which it was initiated, plus a margin of WITHDRAWAL_SETTLEMENT_SLOTS",
+        "slots from the start of that epoch to allow pending settlements to clear."
       ],
       "discriminator": [
         181,
@@ -135,10 +136,10 @@
     {
       "name": "initiate_closure",
       "docs": [
-        "Allows a user to request account closure in the future.",
+        "Allows a user to initiate a withdrawal from their vault.",
         "Making this request is the first part of a two part process.",
-        "After the waiting period elapses, the user may complete the closure",
-        "thereby withdrawing their remaining deposit amount."
+        "The withdrawal can only be finalized in the following epoch (plus a",
+        "settlement margin), to ensure all pending auctions can settle."
       ],
       "discriminator": [
         4,
@@ -356,13 +357,14 @@
             "type": "pubkey"
           },
           {
-            "name": "closing_at",
+            "name": "withdrawal_epoch",
             "docs": [
-              "Whether an account is in the process of being closed.",
+              "Whether an account is in the process of being withdrawn.",
               "Normal active accounts will store `None`.",
               "",
-              "Accounts that are being closed store a block (or slot?) number at which",
-              "the closure can be completed and deposit refund issued."
+              "Accounts that have initiated withdrawal store the epoch number in which",
+              "the withdrawal was requested. The withdrawal can only be finalized in a",
+              "later epoch, with a slot margin to allow pending settlements to complete."
             ],
             "type": {
               "option": "u64"
