@@ -1,5 +1,5 @@
 [workspace]
-members = ["programs/*", "raiku-programs-meta"]
+members = ["programs/*", "meta"]
 resolver = "2"
 
 [profile.release]
@@ -15,3 +15,6 @@ codegen-units = 1
 [workspace.dependencies]
 serde_json = "1.0.149"
 solana-pubkey = { version = "3.0.0", features = ["curve25519"] }
+raiku-tip-escrow = { path = "programs/tip-escrow" }
+raiku-tip-distribution = { path = "programs/tip-distribution" }
+raiku-tip-payment = { path = "programs/tip-payment" }

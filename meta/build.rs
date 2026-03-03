@@ -79,7 +79,7 @@ fn idl_metadata() {
         process_idl(&std::fs::read(idl).unwrap(), &mut out);
     }
 
-    std::fs::write("src/idl_metadata.rs", format!("{}", out)).unwrap();
+    std::fs::write("src/idl.rs", format!("{}", out)).unwrap();
 }
 
 fn seeded_account(name: &str, seed: &[u8], program_id: &Pubkey, out: &mut String) {

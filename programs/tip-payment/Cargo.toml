@@ -1,5 +1,5 @@
 [package]
-name = "tip-payment"
+name = "raiku-tip-payment"
 version = "0.1.0"
 description = "Tip Payment Program"
 edition = "2021"

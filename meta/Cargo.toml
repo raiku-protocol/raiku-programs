@@ -5,6 +5,9 @@ edition = "2021"
 
 [dependencies]
 solana-pubkey = { workspace = true }
+raiku-tip-escrow = { workspace = true }
+raiku-tip-payment = { workspace = true }
+raiku-tip-distribution = { workspace = true }
 
 [build-dependencies]
 solana-pubkey = { workspace = true }

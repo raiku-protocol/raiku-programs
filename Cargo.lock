@@ -503,13 +503,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
-name = "escrow-contract"
-version = "0.1.0"
-dependencies = [
- "anchor-lang",
-]
-
-[[package]]
 name = "feature-probe"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -774,8 +767,35 @@ dependencies = [
 name = "raiku-programs-meta"
 version = "0.1.0"
 dependencies = [
+ "raiku-tip-distribution",
+ "raiku-tip-escrow",
+ "raiku-tip-payment",
  "serde_json",
- "solana-pubkey 4.1.0",
+ "solana-pubkey 3.0.0",
+]
+
+[[package]]
+name = "raiku-tip-distribution"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "solana-keccak-hasher",
+ "solana-sdk-ids",
+]
+
+[[package]]
+name = "raiku-tip-escrow"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+]
+
+[[package]]
+name = "raiku-tip-payment"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "solana-sdk-ids",
 ]
 
 [[package]]
@@ -953,6 +973,15 @@ dependencies = [
  "solana-program-error 2.2.2",
  "solana-program-memory",
  "solana-pubkey 2.4.0",
+]
+
+[[package]]
+name = "solana-address"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2ecac8e1b7f74c2baa9e774c42817e3e75b20787134b76cc4d45e8a604488f5"
+dependencies = [
+ "solana-address 2.2.0",
 ]
 
 [[package]]
@@ -1299,11 +1328,11 @@ dependencies = [
 
 [[package]]
 name = "solana-pubkey"
-version = "4.1.0"
+version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b06bd918d60111ee1f97de817113e2040ca0cedb740099ee8d646233f6b906c"
+checksum = "8909d399deb0851aa524420beeb5646b115fd253ef446e35fe4504c904da3941"
 dependencies = [
- "solana-address",
+ "solana-address 1.1.0",
 ]
 
 [[package]]
@@ -1589,23 +1618,6 @@ name = "tinyvec_macros"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1f3ccbac311fea05f86f61904b462b55fb3df8837a366dfc601a0161d0532f20"
-
-[[package]]
-name = "tip-distribution"
-version = "0.1.0"
-dependencies = [
- "anchor-lang",
- "solana-keccak-hasher",
- "solana-sdk-ids",
-]
-
-[[package]]
-name = "tip-payment"
-version = "0.1.0"
-dependencies = [
- "anchor-lang",
- "solana-sdk-ids",
-]
 
 [[package]]
 name = "toml"
