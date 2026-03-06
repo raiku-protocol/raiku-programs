@@ -9,7 +9,7 @@ const CLOSURE_SETTLEMENT_SLOTS = 16;
 
 // Tip Payment Program ID - must match the constant in lib.rs
 const TIP_PAYMENT_PROGRAM_ID = new anchor.web3.PublicKey(
-  "3FUZ2qcHUebKbRCJCaYEHffYBbXjL8tJxHx36GcihXcw"
+  "2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX"
 );
 
 // Derive all 8 tip payment PDAs
