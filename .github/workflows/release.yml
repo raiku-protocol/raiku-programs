@@ -36,15 +36,13 @@ jobs:
       - name: Build
         run: anchor build
       - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "${{ github.ref_name }}" \
-            --title "${{ github.ref_name }}" \
-            --generate-notes \
-            target/deploy/escrow_contract.so \
-            target/deploy/tip_payment.so \
-            target/deploy/tip_distribution.so \
-            idl/escrow_contract.json \
-            idl/tip_payment.json \
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            target/deploy/escrow_contract.so
+            target/deploy/tip_payment.so
+            target/deploy/tip_distribution.so
+            idl/escrow_contract.json
+            idl/tip_payment.json
             idl/tip_distribution.json
