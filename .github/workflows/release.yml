@@ -1,0 +1,50 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+  RAIKU_ESCROW_CONTRACT_KEYPAIR: ${{ secrets.RAIKU_ESCROW_CONTRACT_KEYPAIR }}
+  RAIKU_TIP_PAYMENT_KEYPAIR: ${{ secrets.RAIKU_TIP_PAYMENT_KEYPAIR }}
+  RAIKU_TIP_DISTRIBUTION_KEYPAIR: ${{ secrets.RAIKU_TIP_DISTRIBUTION_KEYPAIR }}
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: namespace-profile-16vcpu-32ram-3
+    container: solanafoundation/anchor:v0.32.1
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate new keygen
+        run: solana-keygen new --no-bip39-passphrase
+      - name: Set solana target cluster to local
+        run: solana config set --url localhost
+      - name: Install yarn dependencies
+        run: yarn install
+      - name: Setup program keypairs
+        run: |
+          mkdir -p target/deploy
+          echo "$RAIKU_ESCROW_CONTRACT_KEYPAIR" > target/deploy/escrow_contract-keypair.json
+          echo "$RAIKU_TIP_PAYMENT_KEYPAIR" > target/deploy/tip_payment-keypair.json
+          echo "$RAIKU_TIP_DISTRIBUTION_KEYPAIR" > target/deploy/tip_distribution-keypair.json
+      - name: Build
+        run: anchor build
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            --title "${{ github.ref_name }}" \
+            --generate-notes \
+            target/deploy/escrow_contract.so \
+            target/deploy/tip_payment.so \
+            target/deploy/tip_distribution.so \
+            idl/escrow_contract.json \
+            idl/tip_payment.json \
+            idl/tip_distribution.json
