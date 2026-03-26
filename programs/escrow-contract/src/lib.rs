@@ -1,22 +1,7 @@
 use anchor_lang::{prelude::*, system_program, Discriminator};
+use raiku_programs_meta::TIP_ACCOUNTS;
 
 declare_id!("ZXg7U1Jp2SQ4NEdzAW3F678CNjbkeS71GyVj6TesmJY");
-
-/// Tip Payment Program ID - used to verify destination accounts are valid tip PDAs
-pub const TIP_PAYMENT_PROGRAM_ID: Pubkey =
-    Pubkey::from_str_const("2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX");
-
-/// Seeds for the 8 tip payment account PDAs
-pub const TIP_ACCOUNT_SEEDS: [&[u8]; 8] = [
-    b"TIP_ACCOUNT_0",
-    b"TIP_ACCOUNT_1",
-    b"TIP_ACCOUNT_2",
-    b"TIP_ACCOUNT_3",
-    b"TIP_ACCOUNT_4",
-    b"TIP_ACCOUNT_5",
-    b"TIP_ACCOUNT_6",
-    b"TIP_ACCOUNT_7",
-];
 
 /// The number of lamports in a single SOL.
 /// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
@@ -36,9 +21,8 @@ pub const CLOSURE_SETTLEMENT_SLOTS: u64 = 16;
 
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account_key: &Pubkey) -> bool {
-    for seed in TIP_ACCOUNT_SEEDS.iter() {
-        let (derived_pda, _bump) = Pubkey::find_program_address(&[*seed], &TIP_PAYMENT_PROGRAM_ID);
-        if derived_pda == *account_key {
+    for (pda, _) in TIP_ACCOUNTS.iter() {
+        if pda.as_array() == account_key.as_array() {
             return true;
         }
     }

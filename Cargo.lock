@@ -507,6 +507,7 @@ name = "escrow-contract"
 version = "0.1.0"
 dependencies = [
  "anchor-lang",
+ "raiku-programs-meta",
 ]
 
 [[package]]
