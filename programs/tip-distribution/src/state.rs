@@ -135,6 +135,10 @@ pub struct ClaimStatus {
     /// The claimant's pubkey.
     pub claimant: Pubkey,
 
+    /// The payer who funded this [ClaimStatus] PDA. Receives the rent refund
+    /// when the account is closed via `close_claim_status`.
+    pub claim_status_payer: Pubkey,
+
     /// The TipDistributionAccount this claim is for.
     pub tip_distribution_account: Pubkey,
 

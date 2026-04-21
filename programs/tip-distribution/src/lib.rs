@@ -194,6 +194,7 @@ pub mod tip_distribution {
         // Initialize claim status
         let claim_status = &mut ctx.accounts.claim_status;
         claim_status.claimant = claimant;
+        claim_status.claim_status_payer = ctx.accounts.payer.key();
         claim_status.tip_distribution_account = tda.key();
         claim_status.amount = amount;
         claim_status.bump = ctx.bumps.claim_status;
@@ -210,8 +211,9 @@ pub mod tip_distribution {
         Ok(())
     }
 
-    /// Close a [ClaimStatus] account and return rent to the claimant.
-    /// Can only be called after the TDA has expired.
+    /// Close a [ClaimStatus] account and return rent to the original payer
+    /// that funded the PDA during `claim`. Can only be called after the TDA
+    /// has expired.
     pub fn close_claim_status(ctx: Context<CloseClaimStatus>, _epoch: u64) -> Result<()> {
         let tda = &ctx.accounts.tip_distribution_account;
 
@@ -222,7 +224,7 @@ pub mod tip_distribution {
 
         emit!(ClaimStatusClosedEvent {
             claim_status: ctx.accounts.claim_status.key(),
-            claimant: ctx.accounts.claim_status.claimant,
+            claim_status_payer: ctx.accounts.claim_status_payer.key(),
         });
 
         Ok(())
@@ -477,7 +479,7 @@ pub struct CloseClaimStatus<'info> {
 
     #[account(
         mut,
-        close = claimant,
+        close = claim_status_payer,
         seeds = [
             ClaimStatus::SEED,
             claim_status.claimant.as_ref(),
@@ -487,9 +489,9 @@ pub struct CloseClaimStatus<'info> {
     )]
     pub claim_status: Account<'info, ClaimStatus>,
 
-    /// CHECK: The original claimant receives rent back.
-    #[account(mut, address = claim_status.claimant)]
-    pub claimant: AccountInfo<'info>,
+    /// CHECK: The original payer receives rent back.
+    #[account(mut, address = claim_status.claim_status_payer)]
+    pub claim_status_payer: AccountInfo<'info>,
 
     /// Anyone can crank this instruction.
     pub signer: Signer<'info>,
@@ -540,6 +542,9 @@ pub struct ClaimEvent {
 
 #[event]
 pub struct ClaimStatusClosedEvent {
+    /// [ClaimStatus] account that was closed.
     pub claim_status: Pubkey,
-    pub claimant: Pubkey,
+
+    /// Account that received the rent refund.
+    pub claim_status_payer: Pubkey,
 }
