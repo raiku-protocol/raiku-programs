@@ -1006,6 +1006,11 @@ describe("tip-distribution", () => {
           claimant.publicKey.toString(),
           "Claimant should still be the actual claimant"
         );
+        assert.equal(
+          claimStatus.claimStatusPayer.toString(),
+          payer.publicKey.toString(),
+          "ClaimStatus.claim_status_payer should record the rent payer"
+        );
       });
     });
 
@@ -1523,7 +1528,7 @@ describe("tip-distribution", () => {
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda,
-            claimant: claimant.publicKey,
+            claimStatusPayer: claimant.publicKey,
             signer: provider.wallet.publicKey,
           })
           .rpc();

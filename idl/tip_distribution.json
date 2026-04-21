@@ -147,8 +147,9 @@
     {
       "name": "close_claim_status",
       "docs": [
-        "Close a [ClaimStatus] account and return rent to the claimant.",
-        "Can only be called after the TDA has expired."
+        "Close a [ClaimStatus] account and return rent to the original payer",
+        "that funded the PDA during `claim`. Can only be called after the TDA",
+        "has expired."
       ],
       "discriminator": [
         163,
@@ -241,7 +242,7 @@
           }
         },
         {
-          "name": "claimant",
+          "name": "claim_status_payer",
           "writable": true
         },
         {
@@ -954,6 +955,14 @@
             "type": "pubkey"
           },
           {
+            "name": "claim_status_payer",
+            "docs": [
+              "The payer who funded this [ClaimStatus] PDA. Receives the rent refund",
+              "when the account is closed via `close_claim_status`."
+            ],
+            "type": "pubkey"
+          },
+          {
             "name": "tip_distribution_account",
             "docs": [
               "The TipDistributionAccount this claim is for."
@@ -984,10 +993,16 @@
         "fields": [
           {
             "name": "claim_status",
+            "docs": [
+              "[ClaimStatus] account that was closed."
+            ],
             "type": "pubkey"
           },
           {
-            "name": "claimant",
+            "name": "claim_status_payer",
+            "docs": [
+              "Account that received the rent refund."
+            ],
             "type": "pubkey"
           }
         ]
