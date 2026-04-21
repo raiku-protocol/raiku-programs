@@ -1,11 +1,11 @@
 [workspace]
-members = ["programs/*", "meta"]
+members = ["meta", "programs/*"]
 resolver = "2"
 
 [workspace.dependencies]
+raiku-programs-meta = { path = "meta" }
 serde_json = "1.0.149"
 solana-pubkey = { version = "3.0.0", features = ["curve25519"] }
-raiku-programs-meta = { path = "meta" }
 
 [profile.release]
 overflow-checks = true
