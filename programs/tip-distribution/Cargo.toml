@@ -3,6 +3,7 @@ name = "tip-distribution"
 version = "0.1.0"
 description = "Tip Distribution Program"
 edition = "2021"
+license.workspace = true
 
 [lib]
 crate-type = ["cdylib", "lib"]
