@@ -33,6 +33,28 @@ fn module_from_description(desc: &serde_json::Value, output: &mut String) {
     output.push_str("    }\n");
 }
 
+/// Emit a `pub mod errors { pub enum ErrorCode { ... } }` mirror of the IDL
+/// `errors` section. Explicit `#[repr(u32)]` discriminants pin each variant
+/// to its on-chain code so off-chain consumers can match on `ErrorCode::X
+/// as u32` against `InstructionError::Custom(code)` without hardcoding
+/// numbers that could shift if the on-chain enum is reordered.
+fn errors_from_idl(errors: &[serde_json::Value], output: &mut String) {
+    output.push_str("  pub mod errors {\n");
+    output.push_str("    #[repr(u32)]\n");
+    output.push_str("    #[derive(Debug, Clone, Copy, PartialEq, Eq)]\n");
+    output.push_str("    pub enum ErrorCode {\n");
+    for e in errors {
+        let name = e.get_str("/name");
+        let code = e.pointer("/code").unwrap().as_u64().unwrap();
+        if let Some(msg) = e.pointer("/msg").and_then(|m| m.as_str()) {
+            output.push_str(&format!("      /// {msg}\n"));
+        }
+        output.push_str(&format!("      {name} = {code},\n"));
+    }
+    output.push_str("    }\n");
+    output.push_str("  }\n");
+}
+
 fn process_idl(idl: &[u8], output: &mut String) {
     let val: serde_json::Value = serde_json::from_slice(idl).unwrap();
 
@@ -55,6 +77,10 @@ fn process_idl(idl: &[u8], output: &mut String) {
         module_from_description(account, output);
     }
     output.push_str("  }\n");
+
+    if let Some(errors) = val.pointer("/errors").and_then(|e| e.as_array()) {
+        errors_from_idl(errors, output);
+    }
 
     output.push_str("}\n");
 }

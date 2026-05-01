@@ -20,6 +20,30 @@ pub mod escrow_contract {
       pub const DISCRIMINATOR: [u8; 8] = [23, 76, 96, 159, 210, 10, 5, 22];
     }
   }
+  pub mod errors {
+    #[repr(u32)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum ErrorCode {
+      /// Deposit amount must be greater than the minimum
+      DepositBelowMinimum = 6000,
+      /// Arithmetic overflow
+      Overflow = 6001,
+      /// Invalid tip account: destination must be a valid tip-payment PDA
+      InvalidTipAccount = 6002,
+      /// Insufficient balance in vault
+      InsufficientBalance = 6003,
+      /// Vault owner does not match expected user
+      InvalidVaultOwner = 6004,
+      /// Settling payments of zero value is not allowed
+      ZeroSettlement = 6005,
+      /// Cannot initiate closure because account is already closing
+      AlreadyClosing = 6006,
+      /// You must initiate closure before you can finalize it
+      ClosingNotInitiated = 6007,
+      /// Closing is initiated, but the waiting period has not yet elapsed
+      UnripeForClosing = 6008,
+    }
+  }
 }
 pub mod tip_distribution {
   pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("ACtcK99427U2aqQN8LqJx286fHoTX3kTM6VxFogw2qew");
@@ -57,6 +81,38 @@ pub mod tip_distribution {
       pub const DISCRIMINATOR: [u8; 8] = [85, 64, 113, 198, 234, 94, 120, 123];
     }
   }
+  pub mod errors {
+    #[repr(u32)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum ErrorCode {
+      /// Account failed validation.
+      AccountValidationFailure = 6000,
+      /// Encountered an arithmetic under/overflow error.
+      ArithmeticError = 6001,
+      /// Supplied epoch does not match current epoch.
+      InvalidEpoch = 6002,
+      /// Validator's commission basis points must be less than or equal to the Config account's max_validator_commission_bps.
+      MaxValidatorCommissionFeeBpsExceeded = 6003,
+      /// The given TipDistributionAccount is not ready to be closed.
+      PrematureCloseTipDistributionAccount = 6004,
+      /// Unauthorized signer.
+      Unauthorized = 6005,
+      /// The tip distribution account has expired.
+      ExpiredTipDistributionAccount = 6006,
+      /// The maximum number of funds to be claimed has been exceeded.
+      ExceedsMaxClaim = 6007,
+      /// The maximum number of claims has been exceeded.
+      ExceedsMaxNumNodes = 6008,
+      /// A merkle root has already been uploaded for this account.
+      MerkleRootAlreadyUploaded = 6009,
+      /// No merkle root has been uploaded for this account.
+      MerkleRootNotUploaded = 6010,
+      /// Invalid merkle proof.
+      InvalidProof = 6011,
+      /// The claim status account is not ready to be closed.
+      PrematureCloseClaimStatus = 6012,
+    }
+  }
 }
 pub mod tip_payment {
   pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX");
@@ -77,6 +133,16 @@ pub mod tip_payment {
     }
     pub mod TipPaymentAccount {
       pub const DISCRIMINATOR: [u8; 8] = [201, 33, 244, 116, 224, 68, 97, 40];
+    }
+  }
+  pub mod errors {
+    #[repr(u32)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum ErrorCode {
+      ArithmeticError = 6000,
+      InvalidFee = 6001,
+      InvalidTipReceiver = 6002,
+      InvalidBlockBuilder = 6003,
     }
   }
 }
