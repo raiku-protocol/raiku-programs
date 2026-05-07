@@ -57,7 +57,9 @@ sync-secrets: # Sync secrets from GCloud to .env and target/deploy/
 	@./scripts/sync-secrets.sh
 
 check-stable-toolchain: # Check if the stable toolchain is installed
-	@if ! rustup toolchain list | grep -q stable; then \
+	@if ! which rustup; then \
+		echo "rustup not available, i hope you know what you're doing!"; \
+	elif ! rustup toolchain list | grep -q stable; then \
 		echo "Stable toolchain not found. Installing..."; \
 		rustup toolchain install stable; \
 	else \
@@ -65,7 +67,9 @@ check-stable-toolchain: # Check if the stable toolchain is installed
 	fi
 
 check-nightly-toolchain: # Check if the nightly toolchain is installed
-	@if ! rustup toolchain list | grep -q nightly; then \
+	@if ! which rustup; then \
+		echo "rustup not available, i hope you know what you're doing!"; \
+	elif ! rustup toolchain list | grep -q nightly; then \
 		echo "Nightly toolchain not found. Installing..."; \
 		rustup toolchain install nightly; \
 	else \

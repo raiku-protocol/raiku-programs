@@ -10,8 +10,8 @@ raiku-programs-meta = { path = "meta" }
 raiku-types = { git = "ssh://git@github.com/raiku-protocol/raiku-sdk.git", rev = "da03ab8dd77b9171939e5048bab5a6940ca464cd" }
 serde_json = "1.0.149"
 solana-pubkey = { version = "3.0.0", features = ["curve25519"] }
-solana-system-program = "3.0.0"
 solana-sdk = "3.0.0"
+solana-system-program = "3.0.0"
 
 [profile.release]
 overflow-checks = true
