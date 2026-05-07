@@ -57,7 +57,7 @@ pub mod escrow_contract {
             msg!("Cancelled pending account closure");
         }
 
-        msg!("Deposited {} SOL to vault", amount);
+        msg!("Deposited {} Lamports to vault", amount);
         Ok(())
     }
 

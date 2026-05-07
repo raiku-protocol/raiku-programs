@@ -1,0 +1,12 @@
+[package]
+name = "mollusk"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+
+[dependencies]
+mollusk-svm = { version = "0.12.0", default-features = false }
+raiku-programs-meta = { workspace = true }
+raiku-types = { workspace = true }
+solana-sdk = { workspace = true }
+solana-system-program = { workspace = true }
