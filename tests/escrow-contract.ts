@@ -458,6 +458,88 @@ describe("escrow contract", () => {
     });
   });
 
+  // Regression for the SETTLE_PAYMENT_CU_LIMIT=10K bug: pre-fix, `settle_payment`'s
+  // `find_program_address` call burned ~1.5K CU per bump iteration, so users whose
+  // canonical bump was <= 253 exhausted the CU budget. After persisting `bump` on
+  // `UserVault`, settlement must succeed within 10K CU regardless of bump value.
+  describe("settle_payment with low canonical bump", () => {
+    it("succeeds within 10K CU when canonical bump is < 255", async () => {
+      // Grind for a keypair whose user-vault PDA has a low canonical bump.
+      const TARGET_MAX_BUMP = 250;
+      let testUser: anchor.web3.Keypair | null = null;
+      let testVault: anchor.web3.PublicKey | null = null;
+      let canonicalBump = 255;
+      for (let i = 0; i < 5000; i++) {
+        const candidate = anchor.web3.Keypair.generate();
+        const [pda, bump] = anchor.web3.PublicKey.findProgramAddressSync(
+          [Buffer.from("user-vault"), candidate.publicKey.toBuffer()],
+          program.programId
+        );
+        if (bump <= TARGET_MAX_BUMP) {
+          testUser = candidate;
+          testVault = pda;
+          canonicalBump = bump;
+          break;
+        }
+      }
+      if (!testUser) {
+        throw new Error(
+          `Could not find a keypair with canonical bump <= ${TARGET_MAX_BUMP}`
+        );
+      }
+
+      // Fund the new user.
+      const airdropSig = await provider.connection.requestAirdrop(
+        testUser.publicKey,
+        10 * anchor.web3.LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropSig);
+
+      // Deposit to create the vault (writes the canonical bump on `UserVault`).
+      await program.methods
+        .deposit(new anchor.BN(2 * anchor.web3.LAMPORTS_PER_SOL))
+        .accounts({ user: testUser.publicKey })
+        .signers([testUser])
+        .rpc();
+
+      const vaultAfterDeposit = await program.account.userVault.fetch(
+        testVault!
+      );
+      assert.equal(
+        vaultAfterDeposit.bump,
+        canonicalBump,
+        "Stored bump should match the canonical bump derived off-chain"
+      );
+
+      // Build settle_payment with a 10K CU limit — matches SETTLE_PAYMENT_CU_LIMIT
+      // in raiku-sdk that customers actually attach in production.
+      const tipAccounts = deriveTipPaymentPDAs();
+      const settleIx = await program.methods
+        .settlePayment(
+          new anchor.BN(9999),
+          new anchor.BN(1),
+          new anchor.BN(1 * anchor.web3.LAMPORTS_PER_SOL)
+        )
+        .accounts({
+          user: testUser.publicKey,
+          tipAccount: tipAccounts[0],
+        })
+        .instruction();
+
+      const tx = new anchor.web3.Transaction()
+        .add(
+          anchor.web3.ComputeBudgetProgram.setComputeUnitLimit({
+            units: 10_000,
+          })
+        )
+        .add(settleIx);
+
+      // Pre-fix: this throws "exceeded CUs meter at BPF instruction" on this user.
+      // Post-fix: this lands successfully.
+      await provider.sendAndConfirm(tx, [testUser]);
+    });
+  });
+
   describe("deposit cancels closure", () => {
     before(async () => {
       // Ensure vault exists

@@ -50,6 +50,7 @@ pub mod escrow_contract {
         // Update the Vault PDA
         let vault = &mut ctx.accounts.user_vault;
         vault.owner = ctx.accounts.user.key();
+        vault.bump = ctx.bumps.user_vault;
 
         // Cancel any pending closure - depositing signals intent to keep using the account
         if vault.closing_epoch.is_some() {
@@ -190,7 +191,7 @@ pub struct SettlePayment<'info> {
     #[account(
         mut,
         seeds = [b"user-vault", user.key().as_ref()],
-        bump,
+        bump = user_vault.bump,
         constraint = user_vault.owner == user.key() @ ErrorCode::InvalidVaultOwner
     )]
     pub user_vault: Account<'info, UserVault>,
@@ -214,7 +215,7 @@ pub struct InitiateClosure<'info> {
     #[account(
         mut,
         seeds = [b"user-vault", user.key().as_ref()],
-        bump,
+        bump = user_vault.bump,
         constraint = user_vault.owner == user.key() @ ErrorCode::InvalidVaultOwner
     )]
     pub user_vault: Account<'info, UserVault>,
@@ -230,7 +231,7 @@ pub struct FinalizeClosure<'info> {
     #[account(
         mut,
         seeds = [b"user-vault", user.key().as_ref()],
-        bump,
+        bump = user_vault.bump,
         constraint = user_vault.owner == user.key() @ ErrorCode::InvalidVaultOwner
     )]
     pub user_vault: Account<'info, UserVault>,
@@ -251,6 +252,11 @@ pub struct UserVault {
     /// the closure was requested. The closure can only be finalized in a
     /// later epoch, with a slot margin to allow pending settlements to complete.
     pub closing_epoch: Option<u64>,
+
+    /// Canonical PDA bump for `[b"user-vault", owner]`. Storing it lets settle/closure
+    /// instructions skip `find_program_address` and stay within the 10K CU limit on
+    /// settlement transactions.
+    pub bump: u8,
 }
 
 #[error_code]
