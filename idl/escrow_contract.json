@@ -369,6 +369,15 @@
             "type": {
               "option": "u64"
             }
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "Canonical PDA bump for `[b\"user-vault\", owner]`. Storing it lets settle/closure",
+              "instructions skip `find_program_address` and stay within the 10K CU limit on",
+              "settlement transactions."
+            ],
+            "type": "u8"
           }
         ]
       }
