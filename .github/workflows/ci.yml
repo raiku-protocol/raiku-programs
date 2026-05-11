@@ -22,6 +22,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+      - name: Configure git to fetch private raiku-sdk via PAT
+        run: |
+          git config --global url."https://x-access-token:${{ secrets.RAIKU_SDK_PAT }}@github.com/".insteadOf "ssh://git@github.com/"
       - name: Generate new keygen
         run: solana-keygen new --no-bip39-passphrase
       - name: Set solana target cluster to local
