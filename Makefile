@@ -135,8 +135,14 @@ build:
 
 .PHONY: test test-doc build-doc
 
-test: test-doc # Run anchor tests
+test-mollusk: export SBF_OUT_DIR=../../target/deploy
+test-mollusk: build # Run mollusk tests
+	$(CARGO) test
+
+test-anchor: test-doc
 	$(ANCHOR) test -- --features testing
+
+test: test-doc test-anchor test-mollusk
 
 test-doc: # Run all documentation tests
 	$(CARGO) test --doc
