@@ -8,9 +8,7 @@ fi
 
 if ! command -v anchor &> /dev/null; then
     echo 'anchor not installed. Installing...'
-    avm install 0.32.1
-    avm use 0.32.1
+    avm install 1.0.2
+    avm use 1.0.2
     anchor --version
 fi
-
-
