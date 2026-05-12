@@ -41,6 +41,8 @@ jobs:
         run: anchor build
       - name: Run tests
         run: anchor test -- --features testing
+      - name: Surfpool
+        run: ./scripts/install-surfpool.sh
       - name: Validate
         run: ./scripts/validate-idl.sh escrow-contract
       - name: Validate
