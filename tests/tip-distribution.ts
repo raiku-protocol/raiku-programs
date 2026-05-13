@@ -1,6 +1,6 @@
-import * as anchor from "@coral-xyz/anchor";
-import { Program } from "@coral-xyz/anchor";
-import { TipDistribution } from "../target/types/tip_distribution";
+import * as anchor from "@anchor-lang/core";
+import { Program } from "@anchor-lang/core";
+import type { TipDistribution } from "../target/types/tip_distribution.ts";
 import { assert } from "chai";
 import "dotenv/config";
 import {
@@ -13,7 +13,7 @@ import {
   VoteProgram,
 } from "@solana/web3.js";
 import BN from "bn.js";
-import { KeccakMerkleTree, TreeNode } from "./utils/keccak-merkle-tree";
+import type { KeccakMerkleTree, TreeNode } from "./utils/keccak-merkle-tree.ts";
 
 describe("tip-distribution", () => {
   // Use a custom provider with longer confirmation timeout for CI stability

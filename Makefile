@@ -139,8 +139,8 @@ test-mollusk: export SBF_OUT_DIR=../../target/deploy
 test-mollusk: build # Run mollusk tests
 	$(CARGO) test
 
-test-anchor: test-doc
-	$(ANCHOR) test --validator legacy -- --features testing
+test-anchor: install test-doc
+	$(ANCHOR) test --validator legacy
 
 test: test-doc test-anchor test-mollusk
 

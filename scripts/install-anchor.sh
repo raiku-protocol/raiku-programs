@@ -12,3 +12,6 @@ if ! command -v anchor &> /dev/null; then
     avm use 1.0.2
     anchor --version
 fi
+
+yarn add ts-mocha
+yarn add ts-node
