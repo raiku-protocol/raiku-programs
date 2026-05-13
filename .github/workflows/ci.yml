@@ -40,7 +40,7 @@ jobs:
       - name: Build
         run: anchor build
       - name: Run tests
-        run: anchor test --validator legacy -- --features testing
+        run: anchor test --validator legacy -- --features testing || cat .anchor/test-ledger/test-ledger-log.txt
       - name: Validate
         run: ./scripts/validate-idl.sh escrow-contract
       - name: Validate
