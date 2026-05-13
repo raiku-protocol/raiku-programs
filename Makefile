@@ -140,7 +140,7 @@ test-mollusk: build # Run mollusk tests
 	$(CARGO) test
 
 test-anchor: install test-doc
-	$(ANCHOR) test --validator legacy -- --features testing
+	$(ANCHOR) test -- --features testing
 
 test: test-doc test-anchor test-mollusk
 

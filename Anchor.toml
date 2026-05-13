@@ -15,9 +15,6 @@ tip-payment = "2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX"
 cluster = "localnet"
 wallet = "~/.config/solana/id.json"
 
-[test]
-startup_wait = 20000
-
 [test.validator]
 slots_per_epoch = "32"
 bind_address = "127.0.0.1"

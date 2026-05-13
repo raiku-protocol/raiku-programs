@@ -31,6 +31,8 @@ jobs:
         run: solana config set --url localhost
       - name: Install yarn dependencies
         run: yarn install
+      - name: Install surfpool
+        run: ./scripts/install-surfpool.sh
       - name: Setup program keypairs
         run: |
           mkdir -p target/deploy
@@ -40,7 +42,7 @@ jobs:
       - name: Build
         run: anchor build
       - name: Run tests
-        run: anchor test --validator legacy -- --features testing || cat .anchor/test-ledger/test-ledger-log.txt
+        run: anchor test -- --features testing
       - name: Validate
         run: ./scripts/validate-idl.sh escrow-contract
       - name: Validate
