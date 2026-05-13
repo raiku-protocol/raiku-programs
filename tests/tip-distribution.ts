@@ -12,8 +12,8 @@ import {
   VoteInit,
   VoteProgram,
 } from "@solana/web3.js";
-const { BN } = anchor.default;
-import type { KeccakMerkleTree, TreeNode } from "./utils/keccak-merkle-tree";
+import { BN } from "bn.js";
+import { KeccakMerkleTree, type TreeNode } from "./utils/keccak-merkle-tree.ts";
 
 describe("tip-distribution", () => {
   // Use a custom provider with longer confirmation timeout for CI stability

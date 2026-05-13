@@ -3,7 +3,7 @@ import * as anchor from "@anchor-lang/core";
 import { Program } from "@anchor-lang/core";
 import type { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
-const { BN } = anchor.default;
+import { BN } from "bn.js";
 
 // Must match CLOSURE_SETTLEMENT_SLOTS in the Rust contract
 const CLOSURE_SETTLEMENT_SLOTS = 16;
