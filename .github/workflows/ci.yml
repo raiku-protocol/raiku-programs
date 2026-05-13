@@ -42,7 +42,7 @@ jobs:
       - name: Build
         run: anchor build
       - name: Run test validator
-        run: solana-test-validator
+        run: solana-test-validator || cat test-ledger/validator.log || exit 1
       - name: Run tests
         run: anchor run test --validator legacy -- --features testing
       - name: Validate
