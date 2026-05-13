@@ -12,8 +12,8 @@ import {
   VoteInit,
   VoteProgram,
 } from "@solana/web3.js";
-import BN from "bn.js";
-import type { KeccakMerkleTree, TreeNode } from "./utils/keccak-merkle-tree.ts";
+const { BN } = anchor.default;
+import type { KeccakMerkleTree, TreeNode } from "./utils/keccak-merkle-tree";
 
 describe("tip-distribution", () => {
   // Use a custom provider with longer confirmation timeout for CI stability
@@ -222,7 +222,7 @@ describe("tip-distribution", () => {
 
   describe("initialize", () => {
     it("initializes config successfully", async () => {
-      const numEpochsValid = new anchor.BN(3);
+      const numEpochsValid = new BN(3);
       const maxValidatorCommissionBps = 1000; // 10%
 
       await program.methods
@@ -264,7 +264,7 @@ describe("tip-distribution", () => {
     });
 
     it("fails to initialize twice", async () => {
-      const numEpochsValid = new anchor.BN(3);
+      const numEpochsValid = new BN(3);
       const maxValidatorCommissionBps = 1000;
 
       try {
@@ -292,7 +292,7 @@ describe("tip-distribution", () => {
   describe("update_config", () => {
     it("updates config successfully as authority", async () => {
       const newExpiredFundsAccount = anchor.web3.Keypair.generate();
-      const newNumEpochsValid = new anchor.BN(5);
+      const newNumEpochsValid = new BN(5);
       const newMaxValidatorCommissionBps = 2000; // 20%
 
       await program.methods
@@ -368,7 +368,7 @@ describe("tip-distribution", () => {
           .updateConfig({
             authority: authority.publicKey,
             expiredFundsAccount: currentConfig.expiredFundsAccount,
-            numEpochsValid: new anchor.BN(0), // Invalid: must be > 0
+            numEpochsValid: new BN(0), // Invalid: must be > 0
             maxValidatorCommissionBps: currentConfig.maxValidatorCommissionBps,
           })
           .accounts({
@@ -391,7 +391,7 @@ describe("tip-distribution", () => {
           .updateConfig({
             authority: authority.publicKey,
             expiredFundsAccount: currentConfig.expiredFundsAccount,
-            numEpochsValid: new anchor.BN(11), // Invalid: must be <= 10
+            numEpochsValid: new BN(11), // Invalid: must be <= 10
             maxValidatorCommissionBps: currentConfig.maxValidatorCommissionBps,
           })
           .accounts({
@@ -489,7 +489,7 @@ describe("tip-distribution", () => {
         .updateConfig({
           authority: newAuthority.publicKey,
           expiredFundsAccount: currentConfig.expiredFundsAccount,
-          numEpochsValid: new anchor.BN(7),
+          numEpochsValid: new BN(7),
           maxValidatorCommissionBps: currentConfig.maxValidatorCommissionBps,
         })
         .accounts({
@@ -561,7 +561,7 @@ describe("tip-distribution", () => {
         [
           Buffer.from("TIP_DISTRIBUTION_ACCOUNT"),
           fakeVoteAccount.publicKey.toBuffer(),
-          new anchor.BN(currentEpoch).toArrayLike(Buffer, "le", 8),
+          new BN(currentEpoch).toArrayLike(Buffer, "le", 8),
         ],
         program.programId
       );
@@ -571,7 +571,7 @@ describe("tip-distribution", () => {
           .initializeTipDistributionAccount(
             merkleRootUploadAuthority.publicKey,
             500, // 5% commission
-            new anchor.BN(currentEpoch)
+            new BN(currentEpoch)
           )
           .accounts({
             config: configPda,
@@ -782,7 +782,7 @@ describe("tip-distribution", () => {
 
     it("fails with non-existent TDA", async () => {
       const fakeVoteAccount = anchor.web3.Keypair.generate();
-      const fakeEpoch = new anchor.BN(999);
+      const fakeEpoch = new BN(999);
       const merkleRoot = Buffer.alloc(32, 1); // Dummy root
 
       // Derive TDA PDA for non-existent account
@@ -799,8 +799,8 @@ describe("tip-distribution", () => {
         await program.methods
           .uploadMerkleRoot(
             Array.from(merkleRoot),
-            new anchor.BN(1000000),
-            new anchor.BN(100),
+            new BN(1000000),
+            new BN(100),
             fakeEpoch
           )
           .accounts({
@@ -1458,7 +1458,7 @@ describe("tip-distribution", () => {
   describe("claim - error conditions", () => {
     it("fails with non-existent TDA", async () => {
       const fakeVoteAccount = anchor.web3.Keypair.generate();
-      const fakeEpoch = new anchor.BN(999);
+      const fakeEpoch = new BN(999);
       const claimant = anchor.web3.Keypair.generate();
       const proof: number[][] = [];
 
@@ -1480,7 +1480,7 @@ describe("tip-distribution", () => {
 
       try {
         await program.methods
-          .claim(fakeEpoch, new anchor.BN(1000), proof)
+          .claim(fakeEpoch, new BN(1000), proof)
           .accounts({
             tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda,
@@ -1503,7 +1503,7 @@ describe("tip-distribution", () => {
 
     it("fails with non-existent TDA", async () => {
       const fakeVoteAccount = anchor.web3.Keypair.generate();
-      const fakeEpoch = new anchor.BN(999);
+      const fakeEpoch = new BN(999);
       const claimant = anchor.web3.Keypair.generate();
 
       // Derive TDA PDA
@@ -1547,7 +1547,7 @@ describe("tip-distribution", () => {
 
     it("fails with non-existent TDA", async () => {
       const fakeVoteAccount = anchor.web3.Keypair.generate();
-      const fakeEpoch = new anchor.BN(999);
+      const fakeEpoch = new BN(999);
       const currentConfig = await program.account.config.fetch(configPda);
 
       // Derive TDA PDA for non-existent account
