@@ -17,7 +17,9 @@ env:
 jobs:
   build:
     runs-on: namespace-profile-32vcpu-64ram;container.privileged=true;container.host-pid-namespace=true
-    container: solanafoundation/anchor:v1.0.2
+    container:
+      image: solanafoundation/anchor:v1.0.2
+      options: --security-opt seccomp=unconfined --cap-add=SYS_ADMIN --cap-add=SYS_RESOURCE
     timeout-minutes: 10
 
     steps:
