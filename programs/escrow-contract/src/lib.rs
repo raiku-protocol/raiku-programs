@@ -39,7 +39,7 @@ pub mod escrow_contract {
 
         // Transfer SOL from user to vault
         let cpi_context = CpiContext::new(
-            ctx.accounts.system_program.to_account_info(),
+            *ctx.accounts.system_program.key,
             system_program::Transfer {
                 from: ctx.accounts.user.to_account_info(),
                 to: ctx.accounts.user_vault.to_account_info(),
@@ -58,7 +58,7 @@ pub mod escrow_contract {
             msg!("Cancelled pending account closure");
         }
 
-        msg!("Deposited {} SOL to vault", amount);
+        msg!("Deposited {} Lamports to vault", amount);
         Ok(())
     }
 
@@ -199,7 +199,7 @@ pub struct SettlePayment<'info> {
     /// Tip payment account - must be one of the 8 valid tip-payment PDAs
     /// CHECK: Verified against derived tip-payment PDAs in instruction logic
     #[account(mut)]
-    pub tip_account: AccountInfo<'info>,
+    pub tip_account: UncheckedAccount<'info>,
 
     /// The Solana System Program
     pub system_program: Program<'info, System>,

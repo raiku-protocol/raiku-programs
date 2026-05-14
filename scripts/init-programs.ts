@@ -1,5 +1,5 @@
 import "dotenv/config";
-import * as anchor from "@coral-xyz/anchor";
+import * as anchor from "@anchor-lang/core";
 import { Connection, Keypair } from "@solana/web3.js";
 import BN from "bn.js";
 import { readFileSync } from "fs";

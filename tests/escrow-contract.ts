@@ -1,8 +1,9 @@
 import "dotenv/config";
-import * as anchor from "@coral-xyz/anchor";
-import { Program } from "@coral-xyz/anchor";
-import { EscrowContract } from "../target/types/escrow_contract";
+import * as anchor from "@anchor-lang/core";
+import { Program } from "@anchor-lang/core";
+import type { EscrowContract } from "../target/types/escrow_contract";
 import { assert } from "chai";
+import { BN } from "bn.js";
 
 // Must match CLOSURE_SETTLEMENT_SLOTS in the Rust contract
 const CLOSURE_SETTLEMENT_SLOTS = 16;
@@ -90,7 +91,7 @@ describe("escrow contract", () => {
       assert.isAbove(userInitialSol, depositAmount);
 
       // Make the deposit
-      await program.methods.deposit(new anchor.BN(depositAmount)).rpc();
+      await program.methods.deposit(new BN(depositAmount)).rpc();
 
       const vaultAccount = await program.account.userVault.fetch(userVault);
       assert.equal(
@@ -133,7 +134,7 @@ describe("escrow contract", () => {
       tipAccounts = deriveTipPaymentPDAs();
 
       // Initialize vault with a deposit from the user
-      const depositAmount = new anchor.BN(5000 * 10 ** 9);
+      const depositAmount = new BN(5000 * 10 ** 9);
       await program.methods.deposit(depositAmount).rpc();
     });
 
@@ -148,9 +149,9 @@ describe("escrow contract", () => {
       // Execute the settle_payment instruction (slot=1, nonce=1 for uniqueness)
       await program.methods
         .settlePayment(
-          new anchor.BN(1),
-          new anchor.BN(1),
-          new anchor.BN(settleAmount)
+          new BN(1),
+          new BN(1),
+          new BN(settleAmount)
         )
         .accounts({
           tipAccount: tipAccount,
@@ -185,9 +186,9 @@ describe("escrow contract", () => {
 
       await program.methods
         .settlePayment(
-          new anchor.BN(2),
-          new anchor.BN(1),
-          new anchor.BN(settleAmount)
+          new BN(2),
+          new BN(1),
+          new BN(settleAmount)
         )
         .accounts({
           tipAccount: tipAccount,
@@ -216,9 +217,9 @@ describe("escrow contract", () => {
       try {
         await program.methods
           .settlePayment(
-            new anchor.BN(3),
-            new anchor.BN(1),
-            new anchor.BN(settleAmount)
+            new BN(3),
+            new BN(1),
+            new BN(settleAmount)
           )
           .accounts({
             tipAccount: invalidTipAccount,
@@ -242,9 +243,9 @@ describe("escrow contract", () => {
       try {
         await program.methods
           .settlePayment(
-            new anchor.BN(4),
-            new anchor.BN(1),
-            new anchor.BN(excessiveAmount)
+            new BN(4),
+            new BN(1),
+            new BN(excessiveAmount)
           )
           .accounts({
             tipAccount: tipAccounts[0],
@@ -261,11 +262,11 @@ describe("escrow contract", () => {
     });
 
     it("Fails with zero amount", async () => {
-      const zeroAmount = new anchor.BN(0);
+      const zeroAmount = new BN(0);
 
       try {
         await program.methods
-          .settlePayment(new anchor.BN(5), new anchor.BN(1), zeroAmount)
+          .settlePayment(new BN(5), new BN(1), zeroAmount)
           .accounts({
             tipAccount: tipAccounts[0],
           })
@@ -288,9 +289,9 @@ describe("escrow contract", () => {
       const vaultInitial1 = await provider.connection.getBalance(userVault);
       await program.methods
         .settlePayment(
-          new anchor.BN(100),
-          new anchor.BN(1),
-          new anchor.BN(settleAmount)
+          new BN(100),
+          new BN(1),
+          new BN(settleAmount)
         )
         .accounts({
           tipAccount: tipAccount,
@@ -301,9 +302,9 @@ describe("escrow contract", () => {
       const vaultInitial2 = await provider.connection.getBalance(userVault);
       await program.methods
         .settlePayment(
-          new anchor.BN(100),
-          new anchor.BN(2),
-          new anchor.BN(settleAmount)
+          new BN(100),
+          new BN(2),
+          new BN(settleAmount)
         )
         .accounts({
           tipAccount: tipAccount,
@@ -324,7 +325,7 @@ describe("escrow contract", () => {
   describe("initiate_closure", () => {
     beforeEach(async () => {
       // Deposit to ensure vault exists and any pending closure is cancelled
-      const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
+      const depositAmount = new BN(100 * anchor.web3.LAMPORTS_PER_SOL);
       await program.methods.deposit(depositAmount).rpc();
     });
 
@@ -377,7 +378,7 @@ describe("escrow contract", () => {
   describe("finalize_closure", () => {
     beforeEach(async () => {
       // Deposit to ensure vault exists and any pending closure is cancelled
-      const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
+      const depositAmount = new BN(100 * anchor.web3.LAMPORTS_PER_SOL);
       await program.methods.deposit(depositAmount).rpc();
     });
 
@@ -543,7 +544,7 @@ describe("escrow contract", () => {
   describe("deposit cancels closure", () => {
     before(async () => {
       // Ensure vault exists
-      const depositAmount = new anchor.BN(100 * anchor.web3.LAMPORTS_PER_SOL);
+      const depositAmount = new BN(100 * anchor.web3.LAMPORTS_PER_SOL);
       await program.methods.deposit(depositAmount).rpc();
     });
 
@@ -556,7 +557,7 @@ describe("escrow contract", () => {
       assert.isNotNull(vaultData.closingEpoch, "Closure should be pending");
 
       // Make a deposit
-      const depositAmount = new anchor.BN(50 * anchor.web3.LAMPORTS_PER_SOL);
+      const depositAmount = new BN(50 * anchor.web3.LAMPORTS_PER_SOL);
       await program.methods.deposit(depositAmount).rpc();
 
       // Verify closure is cancelled

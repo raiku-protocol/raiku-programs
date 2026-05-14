@@ -10,7 +10,7 @@
 
 import { keccak_256 } from "@noble/hashes/sha3";
 import { PublicKey } from "@solana/web3.js";
-import BN from "bn.js";
+import { BN } from "bn.js";
 
 export interface TreeNode {
   claimant: PublicKey;

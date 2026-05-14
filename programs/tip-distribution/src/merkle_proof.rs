@@ -8,10 +8,10 @@ pub fn verify(proof: Vec<[u8; 32]>, root: [u8; 32], leaf: [u8; 32]) -> bool {
     for proof_element in proof.into_iter() {
         if computed_hash <= proof_element {
             // Hash(current computed hash + current element of the proof)
-            computed_hash = keccak::hashv(&[&computed_hash, &proof_element]).0;
+            computed_hash = keccak::hashv(&[&computed_hash, &proof_element]).to_bytes();
         } else {
             // Hash(current element of the proof + current computed hash)
-            computed_hash = keccak::hashv(&[&proof_element, &computed_hash]).0;
+            computed_hash = keccak::hashv(&[&proof_element, &computed_hash]).to_bytes();
         }
     }
     computed_hash == root
@@ -24,14 +24,14 @@ mod tests {
     #[test]
     fn test_verify_valid_proof() {
         // Simple test with a 2-leaf tree
-        let leaf1 = keccak::hash(b"leaf1").0;
-        let leaf2 = keccak::hash(b"leaf2").0;
+        let leaf1 = keccak::hash(b"leaf1").to_bytes();
+        let leaf2 = keccak::hash(b"leaf2").to_bytes();
 
         // Compute root
         let root = if leaf1 <= leaf2 {
-            keccak::hashv(&[&leaf1, &leaf2]).0
+            keccak::hashv(&[&leaf1, &leaf2]).to_bytes()
         } else {
-            keccak::hashv(&[&leaf2, &leaf1]).0
+            keccak::hashv(&[&leaf2, &leaf1]).to_bytes()
         };
 
         // Verify leaf1 with proof [leaf2]
@@ -43,14 +43,14 @@ mod tests {
 
     #[test]
     fn test_verify_invalid_proof() {
-        let leaf1 = keccak::hash(b"leaf1").0;
-        let leaf2 = keccak::hash(b"leaf2").0;
-        let wrong_leaf = keccak::hash(b"wrong").0;
+        let leaf1 = keccak::hash(b"leaf1").to_bytes();
+        let leaf2 = keccak::hash(b"leaf2").to_bytes();
+        let wrong_leaf = keccak::hash(b"wrong").to_bytes();
 
         let root = if leaf1 <= leaf2 {
-            keccak::hashv(&[&leaf1, &leaf2]).0
+            keccak::hashv(&[&leaf1, &leaf2]).to_bytes()
         } else {
-            keccak::hashv(&[&leaf2, &leaf1]).0
+            keccak::hashv(&[&leaf2, &leaf1]).to_bytes()
         };
 
         // Should fail with wrong leaf

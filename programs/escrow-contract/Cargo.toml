@@ -23,7 +23,7 @@ custom-panic = []
 testing = []
 
 [dependencies]
-anchor-lang = { version = "0.32.1", features = ["init-if-needed"] }
+anchor-lang = { workspace = true }
 raiku-programs-meta = { workspace = true }
 
 [lints.rust]

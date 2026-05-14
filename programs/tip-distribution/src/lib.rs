@@ -170,7 +170,8 @@ pub mod tip_distribution {
 
         // Verify the merkle proof
         let claimant = ctx.accounts.claimant.key();
-        let leaf = solana_keccak_hasher::hashv(&[&claimant.to_bytes(), &amount.to_le_bytes()]).0;
+        let leaf =
+            solana_keccak_hasher::hashv(&[&claimant.to_bytes(), &amount.to_le_bytes()]).to_bytes();
 
         if !merkle_proof::verify(proof, merkle_root.root, leaf) {
             return Err(ErrorCode::InvalidProof.into());
@@ -341,7 +342,7 @@ pub struct InitializeTipDistributionAccount<'info> {
     /// CHECK: Safe because we check the vote program is the owner before deserialization.
     /// The validator's vote account is used to check this transaction's signer is also the
     /// validator identity.
-    pub validator_vote_account: AccountInfo<'info>,
+    pub validator_vote_account: UncheckedAccount<'info>,
 
     /// Must be equal to the supplied validator vote account's node pubkey (validator identity).
     #[account(mut)]
@@ -365,7 +366,7 @@ pub struct UploadMerkleRoot<'info> {
     pub tip_distribution_account: Account<'info, TipDistributionAccount>,
 
     /// CHECK: Used only for PDA derivation.
-    pub validator_vote_account: AccountInfo<'info>,
+    pub validator_vote_account: UncheckedAccount<'info>,
 
     /// The merkle root upload authority for this TDA.
     pub signer: Signer<'info>,
@@ -391,7 +392,7 @@ pub struct CloseTipDistributionAccount<'info> {
 
     /// CHECK: safe see auth fn
     #[account(mut)]
-    pub expired_funds_account: AccountInfo<'info>,
+    pub expired_funds_account: UncheckedAccount<'info>,
 
     #[account(
         mut,
@@ -407,7 +408,7 @@ pub struct CloseTipDistributionAccount<'info> {
 
     /// CHECK: safe see auth fn
     #[account(mut)]
-    pub validator_vote_account: AccountInfo<'info>,
+    pub validator_vote_account: UncheckedAccount<'info>,
 
     /// Anyone can crank this instruction.
     #[account(mut)]
@@ -455,7 +456,7 @@ pub struct Claim<'info> {
     /// The account claiming tips.
     /// CHECK: Can be any account - tips can be claimed to any address.
     #[account(mut)]
-    pub claimant: AccountInfo<'info>,
+    pub claimant: UncheckedAccount<'info>,
 
     /// The account paying for the claim status PDA rent.
     #[account(mut)]
@@ -491,7 +492,7 @@ pub struct CloseClaimStatus<'info> {
 
     /// CHECK: The original payer receives rent back.
     #[account(mut, address = claim_status.claim_status_payer)]
-    pub claim_status_payer: AccountInfo<'info>,
+    pub claim_status_payer: UncheckedAccount<'info>,
 
     /// Anyone can crank this instruction.
     pub signer: Signer<'info>,

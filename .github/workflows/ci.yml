@@ -6,21 +6,28 @@ on:
     branches: [main]
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: true
   RAIKU_MINT_KEYPAIR: ${{ secrets.RAIKU_MINT_KEYPAIR }}
   RAIKU_ESCROW_CONTRACT_KEYPAIR: ${{ secrets.RAIKU_ESCROW_CONTRACT_KEYPAIR }}
   RAIKU_TIP_PAYMENT_KEYPAIR: ${{ secrets.RAIKU_TIP_PAYMENT_KEYPAIR }}
   RAIKU_TIP_DISTRIBUTION_KEYPAIR: ${{ secrets.RAIKU_TIP_DISTRIBUTION_KEYPAIR }}
   RAIKU_DEPLOY_PAYER: ${{ secrets.RAIKU_DEPLOY_PAYER }}
   RAIKU_RPC_URL: ${{ secrets.RAIKU_RPC_URL }}
+  SBF_OUT_DIR: ../../target/deploy
 
 jobs:
   build:
-    runs-on: namespace-profile-16vcpu-32ram-3
-    container: solanafoundation/anchor:v0.32.1
+    runs-on: namespace-profile-32vcpu-64ram;container.privileged=true;container.host-pid-namespace=true
+    container:
+      image: solanafoundation/anchor:v1.0.2
+      options: --security-opt seccomp=unconfined --cap-add=SYS_ADMIN --cap-add=SYS_RESOURCE
     timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
+      - name: Configure git to fetch private raiku-sdk via PAT
+        run: |
+          git config --global url."https://x-access-token:${{ secrets.RAIKU_SDK_PAT }}@github.com/".insteadOf "ssh://git@github.com/"
       - name: Generate new keygen
         run: solana-keygen new --no-bip39-passphrase
       - name: Set solana target cluster to local
@@ -35,8 +42,10 @@ jobs:
           echo "$RAIKU_TIP_DISTRIBUTION_KEYPAIR" > target/deploy/tip_distribution-keypair.json
       - name: Build
         run: anchor build
-      - name: Run tests
-        run: anchor test -- --features testing
+      - name: Run anchor tests
+        run: anchor test --validator legacy -- --features testing
+      - name: Run mollusk tests
+        run: cargo test
       - name: Validate
         run: ./scripts/validate-idl.sh escrow-contract
       - name: Validate
