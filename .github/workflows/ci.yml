@@ -16,7 +16,7 @@ env:
 
 jobs:
   build:
-    runs-on: namespace-profile-16vcpu-32ram-3
+    runs-on: namespace-profile-16vcpu-32ram;container.privileged=true;container.host-pid-namespace=true
     container: solanafoundation/anchor:v1.0.2
     timeout-minutes: 10
 
@@ -31,8 +31,6 @@ jobs:
         run: solana config set --url localhost
       - name: Install yarn dependencies
         run: yarn install
-      - name: Install surfpool
-        run: ./scripts/install-surfpool.sh
       - name: Setup program keypairs
         run: |
           mkdir -p target/deploy
