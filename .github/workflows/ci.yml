@@ -41,8 +41,10 @@ jobs:
           echo "$RAIKU_TIP_DISTRIBUTION_KEYPAIR" > target/deploy/tip_distribution-keypair.json
       - name: Build
         run: anchor build
-      - name: Run tests
+      - name: Run anchor tests
         run: anchor test --validator legacy -- --features testing
+      - name: Run mollusk tests
+        run: cargo test
       - name: Validate
         run: ./scripts/validate-idl.sh escrow-contract
       - name: Validate
