@@ -1,6 +1,6 @@
 [package]
 name = "tip-payment"
-version = "0.1.0"
+version = "0.1.4"
 description = "Tip Payment Program"
 edition = "2021"
 license.workspace = true
