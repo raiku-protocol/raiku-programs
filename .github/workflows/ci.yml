@@ -41,10 +41,8 @@ jobs:
           echo "$RAIKU_TIP_DISTRIBUTION_KEYPAIR" > target/deploy/tip_distribution-keypair.json
       - name: Build
         run: anchor build
-      - name: Run test validator
-        run: solana-test-validator || cat test-ledger/validator.log || exit 1
       - name: Run tests
-        run: anchor run test -- --features testing
+        run: anchor test -- --features testing
       - name: Validate
         run: ./scripts/validate-idl.sh escrow-contract
       - name: Validate
