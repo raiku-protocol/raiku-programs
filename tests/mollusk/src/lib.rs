@@ -74,8 +74,6 @@ mod test {
             let mut meta = self.meta.clone();
             meta.insert(2, AccountMeta::new(tip_account, false));
 
-            println!("HERE");
-
             self.context.process_instruction(&Instruction::new_with_bytes(
                 meta::escrow_contract::PROGRAM_ID,
                 &bytes,
