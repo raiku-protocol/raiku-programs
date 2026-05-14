@@ -13,6 +13,7 @@ env:
   RAIKU_TIP_DISTRIBUTION_KEYPAIR: ${{ secrets.RAIKU_TIP_DISTRIBUTION_KEYPAIR }}
   RAIKU_DEPLOY_PAYER: ${{ secrets.RAIKU_DEPLOY_PAYER }}
   RAIKU_RPC_URL: ${{ secrets.RAIKU_RPC_URL }}
+  SBF_OUT_DIR: ../../target/deploy
 
 jobs:
   build:
