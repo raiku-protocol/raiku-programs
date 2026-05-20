@@ -1,11 +1,11 @@
 [package]
-name = "mollusk"
+name = "raiku-programs-test"
 version = "0.1.0"
 edition = "2021"
 license.workspace = true
 
 [dev-dependencies]
-mollusk-svm = { workspace = true }
+litesvm = { workspace = true }
 raiku-programs-meta = { workspace = true }
 raiku-types = { workspace = true }
 solana-sdk = { workspace = true }

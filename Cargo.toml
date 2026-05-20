@@ -1,5 +1,5 @@
 [workspace]
-members = ["meta", "programs/*", "tests/mollusk"]
+members = ["meta", "programs/*", "tests/litesvm"]
 resolver = "2"
 
 [workspace.package]
@@ -7,12 +7,16 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 anchor-lang = { version = "1.0.2", features = ["init-if-needed"] }
-mollusk-svm = { version = "0.12.0", default-features = false }
+bytemuck = "1.25"
+litesvm = { version = "0.12.0" }
+pinocchio = "0.11.1"
+pinocchio-system = "0.6.1"
 raiku-programs-meta = { path = "meta" }
 raiku-types = { git = "ssh://git@github.com/raiku-protocol/raiku-sdk.git", rev = "da03ab8dd77b9171939e5048bab5a6940ca464cd" }
 serde_json = "1.0.149"
 solana-keccak-hasher = { version = "3.0.0" }
 solana-native-token = { version = "3.0.0" }
+solana-program-log = "1.2.0"
 solana-pubkey = { version = "3.0.0", features = ["curve25519"] }
 solana-sdk = "3.0.0"
 solana-sdk-ids = { version = "3.0.0", default-features = false }
@@ -22,6 +26,7 @@ solana-system-program = "3.0.0"
 overflow-checks = true
 lto = "fat"
 codegen-units = 1
+panic = "abort"
 
 [profile.release.build-override]
 opt-level = 3
