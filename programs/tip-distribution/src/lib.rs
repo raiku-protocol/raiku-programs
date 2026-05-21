@@ -192,12 +192,13 @@ pub mod tip_distribution {
             return Err(ErrorCode::ExceedsMaxNumNodes.into());
         }
 
-        // Initialize claim status
+        // Initialize claim status. We snapshot `expires_at` so the ClaimStatus
+        // can be closed independently of the TDA (which may be closed first).
         let claim_status = &mut ctx.accounts.claim_status;
         claim_status.claimant = claimant;
         claim_status.claim_status_payer = ctx.accounts.payer.key();
-        claim_status.tip_distribution_account = tda.key();
         claim_status.amount = amount;
+        claim_status.expires_at = tda.expires_at;
         claim_status.bump = ctx.bumps.claim_status;
 
         // Transfer lamports from TDA to claimant
@@ -216,15 +217,14 @@ pub mod tip_distribution {
     /// that funded the PDA during `claim`. Can only be called after the TDA
     /// has expired.
     pub fn close_claim_status(ctx: Context<CloseClaimStatus>, _epoch: u64) -> Result<()> {
-        let tda = &ctx.accounts.tip_distribution_account;
+        let claim_status = &ctx.accounts.claim_status;
 
-        // Can only close after TDA has expired
-        if Clock::get()?.epoch <= tda.expires_at {
+        if Clock::get()?.epoch <= claim_status.expires_at {
             return Err(ErrorCode::PrematureCloseClaimStatus.into());
         }
 
         emit!(ClaimStatusClosedEvent {
-            claim_status: ctx.accounts.claim_status.key(),
+            claim_status: claim_status.key(),
             claim_status_payer: ctx.accounts.claim_status_payer.key(),
         });
 
@@ -466,28 +466,12 @@ pub struct Claim<'info> {
 }
 
 #[derive(Accounts)]
-#[instruction(epoch: u64)]
 pub struct CloseClaimStatus<'info> {
-    #[account(
-        seeds = [
-            TipDistributionAccount::SEED,
-            tip_distribution_account.validator_vote_account.as_ref(),
-            epoch.to_le_bytes().as_ref(),
-        ],
-        bump = tip_distribution_account.bump,
-    )]
-    pub tip_distribution_account: Account<'info, TipDistributionAccount>,
-
-    #[account(
-        mut,
-        close = claim_status_payer,
-        seeds = [
-            ClaimStatus::SEED,
-            claim_status.claimant.as_ref(),
-            tip_distribution_account.key().as_ref(),
-        ],
-        bump = claim_status.bump,
-    )]
+    // No seed re-derivation: `Account<'info, ClaimStatus>` already enforces
+    // program ownership + discriminator match, which is only achievable via
+    // `claim`'s `init` block that fixes the seeds. The `address` constraint
+    // on `claim_status_payer` pins the rent refund to the original payer.
+    #[account(mut, close = claim_status_payer)]
     pub claim_status: Account<'info, ClaimStatus>,
 
     /// CHECK: The original payer receives rent back.

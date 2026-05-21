@@ -163,83 +163,8 @@
       ],
       "accounts": [
         {
-          "name": "tip_distribution_account",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  84,
-                  73,
-                  80,
-                  95,
-                  68,
-                  73,
-                  83,
-                  84,
-                  82,
-                  73,
-                  66,
-                  85,
-                  84,
-                  73,
-                  79,
-                  78,
-                  95,
-                  65,
-                  67,
-                  67,
-                  79,
-                  85,
-                  78,
-                  84
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "tip_distribution_account.validator_vote_account",
-                "account": "TipDistributionAccount"
-              },
-              {
-                "kind": "arg",
-                "path": "epoch"
-              }
-            ]
-          }
-        },
-        {
           "name": "claim_status",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  67,
-                  76,
-                  65,
-                  73,
-                  77,
-                  95,
-                  83,
-                  84,
-                  65,
-                  84,
-                  85,
-                  83
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "claim_status.claimant",
-                "account": "ClaimStatus"
-              },
-              {
-                "kind": "account",
-                "path": "tip_distribution_account"
-              }
-            ]
-          }
+          "writable": true
         },
         {
           "name": "claim_status_payer",
@@ -963,16 +888,17 @@
             "type": "pubkey"
           },
           {
-            "name": "tip_distribution_account",
-            "docs": [
-              "The TipDistributionAccount this claim is for."
-            ],
-            "type": "pubkey"
-          },
-          {
             "name": "amount",
             "docs": [
               "The amount claimed."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "expires_at",
+            "docs": [
+              "Epoch (inclusive) until which tips can be claimed.",
+              "Copied from TDA which can be closed, but ClaimStatus accounts live longer"
             ],
             "type": "u64"
           },
