@@ -9,10 +9,11 @@ crate-type = ["cdylib", "lib"]
 name = "escrow"
 
 [dependencies]
-bytemuck = { workspace = true }
+bytemuck = { workspace = true, features = ["derive"] }
 pinocchio = { workspace = true }
 pinocchio-system = { workspace = true }
 raiku-programs-meta = { workspace = true }
+solana-account-view = { workspace = true }
 solana-program-log = { workspace = true }
 
 [lints.rust]

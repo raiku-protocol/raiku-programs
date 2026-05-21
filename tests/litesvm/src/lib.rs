@@ -11,6 +11,24 @@ mod test {
         transaction::Transaction,
     };
 
+    // extra printing
+    const DEBUG: bool = false;
+
+    #[derive(Clone, Copy, Debug)]
+    enum Version {
+        Anchor,
+        Pinocchio,
+    }
+
+    impl Version {
+        fn program(self) -> &'static str {
+            match self {
+                Self::Anchor => "../../target/deploy/escrow_contract.so",
+                Self::Pinocchio => "../../target/sbpf-solana-solana/release/escrow.so",
+            }
+        }
+    }
+
     struct ExtendedContext {
         svm: LiteSVM,
         alice: Keypair,
@@ -18,10 +36,13 @@ mod test {
         vault_bump: u8,
         // Tip account with 2x return on your SOL
         tip_account_trust_me_bro: Pubkey,
+        version: Version,
+        label: &'static str,
+        cus_total: u64,
     }
 
     impl ExtendedContext {
-        fn new(airdrop: Lamports, program: &'static str) -> Self {
+        fn new(airdrop: Lamports, version: Version, label: &'static str) -> Self {
             let alice = Keypair::new();
             let tip_2x = Pubkey::new_unique();
             let (vault, vault_bump) = Pubkey::find_program_address(
@@ -31,10 +52,20 @@ mod test {
 
             let mut svm = LiteSVM::new();
 
-            svm.add_program_from_file(meta::escrow_contract::PROGRAM_ID, program).unwrap();
+            svm.add_program_from_file(meta::escrow_contract::PROGRAM_ID, version.program())
+                .unwrap();
             svm.airdrop(&alice.pubkey(), airdrop.lamports()).unwrap();
 
-            ExtendedContext { svm, alice, vault, vault_bump, tip_account_trust_me_bro: tip_2x }
+            ExtendedContext {
+                svm,
+                alice,
+                vault,
+                vault_bump,
+                tip_account_trust_me_bro: tip_2x,
+                version,
+                label,
+                cus_total: 0,
+            }
         }
 
         fn deposit(&mut self, amount: Lamports) -> Result<(), ()> {
@@ -98,44 +129,66 @@ mod test {
         fn transact(&mut self, tx: Transaction) -> Result<(), ()> {
             match self.svm.send_transaction(tx) {
                 Ok(meta) => {
-                    println!("success, consumed {} cus", meta.compute_units_consumed);
-                    Ok(())
+                    if DEBUG {
+                        println!(
+                            "success, consumed {} cus\n  {}\n",
+                            meta.compute_units_consumed,
+                            meta.logs.join("\n  ")
+                        );
+                    }
+                    self.cus_total += meta.compute_units_consumed;
                 }
                 Err(e) => {
-                    println!("err:\n{e:#?}");
-                    Err(())
+                    if DEBUG {
+                        println!("err:\n{e:#?}");
+                    }
+                    return Err(());
                 }
-            }
+            };
+            self.svm.expire_blockhash();
+            Ok(())
+        }
+
+        fn report(&self) {
+            println!("{} {:?} - {} cus", self.label, self.version, self.cus_total)
         }
     }
 
     #[test]
     fn escrow_deposit_anchor() {
-        escrow_deposit("../../target/deploy/escrow_contract.so");
-    }
-
-    #[test]
-    #[ignore]
-    fn escrow_settle_payment_anchor() {
-        escrow_settle_payment("../../target/deploy/escrow_contract.so");
+        escrow_deposit(Version::Anchor);
     }
 
     #[test]
     fn escrow_deposit_pinocchio() {
-        escrow_deposit("../../target/sbpf-solana-solana/release/escrow.so");
+        escrow_deposit(Version::Pinocchio);
     }
 
     #[test]
-    #[ignore]
-    fn escrow_settle_payment_pinocchio() {
-        escrow_settle_payment("../../target/sbpf-solana-solana/release/escrow.so");
+    fn escrow_top_up_anchor() {
+        escrow_top_up(Version::Anchor);
     }
 
-    fn escrow_deposit(program: &'static str) {
+    #[test]
+    fn escrow_top_up_pinocchio() {
+        escrow_top_up(Version::Pinocchio);
+    }
+
+    #[test]
+    fn escrow_settle_payment_anchor() {
+        escrow_settle_payment(Version::Anchor);
+    }
+
+    #[test]
+    fn escrow_settle_payment_pinocchio() {
+        escrow_settle_payment(Version::Pinocchio);
+    }
+
+    fn escrow_deposit(version: Version) {
         let airdrop = lamports(1_000_000_000);
         let deposit = lamports(100_000_000);
 
-        let mut context = ExtendedContext::new(airdrop, program);
+        let mut context = ExtendedContext::new(airdrop, version, "escrow deposit");
 
         {
             let ac = context.svm.get_account(&context.alice.pubkey()).unwrap();
@@ -144,24 +197,58 @@ mod test {
         context.deposit(deposit).unwrap();
 
         {
-            let ac = context.svm.get_account(&context.alice.pubkey()).unwrap();
-            let transfered = airdrop.lamports() - ac.lamports;
             let vault_account = context.svm.get_account(&context.vault).unwrap();
 
-            // there's some losses here, not sure why!
-            let margin = 10000;
+            if let Version::Pinocchio = version {
+                assert!(vault_account.lamports == deposit.lamports());
+            } else {
+                let margin = 10000;
+                assert!(vault_account.lamports >= deposit.lamports() - margin);
+            }
 
-            assert!(transfered > 0);
-            assert!(vault_account.lamports >= transfered - margin);
+            // assert vault has correct owner
+            if let Version::Pinocchio = version {
+                assert_eq!(&vault_account.data[0..32], context.alice.pubkey().as_ref());
+            }
         }
+
+        context.report();
     }
 
-    fn escrow_settle_payment(program: &'static str) {
+    fn escrow_top_up(version: Version) {
+        let airdrop = lamports(1_000_000_000);
+        let deposit = lamports(100_000_000);
+
+        let mut context = ExtendedContext::new(airdrop, version, "escrow top up");
+
+        context.deposit(deposit).unwrap();
+        context.deposit(deposit).unwrap();
+
+        {
+            let vault_account = context.svm.get_account(&context.vault).unwrap();
+
+            if let Version::Pinocchio = version {
+                assert!(vault_account.lamports == deposit.lamports() * 2);
+            } else {
+                let margin = 10000;
+                assert!(vault_account.lamports >= deposit.lamports() * 2 - margin);
+            }
+
+            // assert vault still has correct owner
+            if let Version::Pinocchio = version {
+                assert_eq!(&vault_account.data[0..32], context.alice.pubkey().as_ref());
+            }
+        }
+
+        context.report();
+    }
+
+    fn escrow_settle_payment(version: Version) {
         let airdrop = lamports(1_000_000_000);
         let deposit = lamports(100_000_000);
         let settle = lamports(1_000_000);
 
-        let mut context = ExtendedContext::new(airdrop, program);
+        let mut context = ExtendedContext::new(airdrop, version, "escrow settle payment");
 
         context.deposit(deposit).unwrap();
 
@@ -176,5 +263,7 @@ mod test {
         // Reject foreign tip accounts
         assert!(context.settle(context.tip_account_trust_me_bro, 1, 1, settle.into()).is_err());
         assert!(context.svm.get_account(&context.tip_account_trust_me_bro).is_none());
+
+        context.report();
     }
 }
