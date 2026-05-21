@@ -1498,15 +1498,16 @@ describe("tip-distribution", () => {
   });
 
   describe("close_claim_status", () => {
-    // Note: Full testing requires a valid ClaimStatus account and expired TDA.
-    // These tests verify error conditions.
+    // Note: Full testing requires a valid ClaimStatus account whose snapshotted
+    // `expires_at` epoch has elapsed. These tests verify error conditions.
 
-    it("fails with non-existent TDA", async () => {
+    it("fails with non-existent ClaimStatus", async () => {
       const fakeVoteAccount = anchor.web3.Keypair.generate();
       const fakeEpoch = new BN(999);
       const claimant = anchor.web3.Keypair.generate();
 
-      // Derive TDA PDA
+      // Derive a TDA PDA only to seed the ClaimStatus PDA derivation — the TDA
+      // itself is no longer an account of `closeClaimStatus`.
       const [tdaPda] = anchor.web3.PublicKey.findProgramAddressSync(
         [
           Buffer.from("TIP_DISTRIBUTION_ACCOUNT"),
@@ -1516,7 +1517,6 @@ describe("tip-distribution", () => {
         program.programId
       );
 
-      // Derive ClaimStatus PDA
       const [claimStatusPda] = anchor.web3.PublicKey.findProgramAddressSync(
         [Buffer.from("CLAIM_STATUS"), claimant.publicKey.toBuffer(), tdaPda.toBuffer()],
         program.programId
@@ -1526,7 +1526,6 @@ describe("tip-distribution", () => {
         await program.methods
           .closeClaimStatus(fakeEpoch)
           .accounts({
-            tipDistributionAccount: tdaPda,
             claimStatus: claimStatusPda,
             claimStatusPayer: claimant.publicKey,
             signer: provider.wallet.publicKey,
@@ -1534,7 +1533,7 @@ describe("tip-distribution", () => {
           .rpc();
         assert.fail("Should have thrown an error");
       } catch (err) {
-        // Should fail because the TDA doesn't exist
+        // Should fail because the ClaimStatus account doesn't exist.
         assert.include(err.message, "AccountNotInitialized");
       }
     });
