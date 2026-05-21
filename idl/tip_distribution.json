@@ -888,13 +888,6 @@
             "type": "pubkey"
           },
           {
-            "name": "tip_distribution_account",
-            "docs": [
-              "The TipDistributionAccount this claim is for."
-            ],
-            "type": "pubkey"
-          },
-          {
             "name": "amount",
             "docs": [
               "The amount claimed."

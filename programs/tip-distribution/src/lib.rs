@@ -197,7 +197,6 @@ pub mod tip_distribution {
         let claim_status = &mut ctx.accounts.claim_status;
         claim_status.claimant = claimant;
         claim_status.claim_status_payer = ctx.accounts.payer.key();
-        claim_status.tip_distribution_account = tda.key();
         claim_status.amount = amount;
         claim_status.expires_at = tda.expires_at;
         claim_status.bump = ctx.bumps.claim_status;

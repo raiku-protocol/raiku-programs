@@ -139,9 +139,6 @@ pub struct ClaimStatus {
     /// when the account is closed via `close_claim_status`.
     pub claim_status_payer: Pubkey,
 
-    /// The TipDistributionAccount this claim is for.
-    pub tip_distribution_account: Pubkey,
-
     /// The amount claimed.
     pub amount: u64,
 
