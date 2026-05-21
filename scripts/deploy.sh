@@ -43,7 +43,8 @@ anchor deploy \
   --program-name "$PROGRAM_NAME" \
   --program-keypair "$KEYPAIR_PATH" \
   --provider.cluster "$RAIKU_RPC_URL" \
-  --provider.wallet /tmp/payer-keypair.json -- --use-rpc
+  --provider.wallet /tmp/payer-keypair.json \
+  --no-idl -- --use-rpc
 
 # Clean up temporary payer keypair
 rm -f /tmp/payer-keypair.json
