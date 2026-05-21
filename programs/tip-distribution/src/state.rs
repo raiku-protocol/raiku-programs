@@ -145,6 +145,10 @@ pub struct ClaimStatus {
     /// The amount claimed.
     pub amount: u64,
 
+    /// Snapshot of the source TDA's `expires_at` at claim time. Used to gate
+    /// `close_claim_status` so it remains callable after the TDA itself is closed.
+    pub expires_at: u64,
+
     /// The bump used to generate this account.
     pub bump: u8,
 }
