@@ -2,7 +2,7 @@
   "address": "2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX",
   "metadata": {
     "name": "tip_payment",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "spec": "0.1.0",
     "description": "Tip Payment Program"
   },

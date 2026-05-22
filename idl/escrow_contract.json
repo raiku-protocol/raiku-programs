@@ -2,7 +2,7 @@
   "address": "ZXg7U1Jp2SQ4NEdzAW3F678CNjbkeS71GyVj6TesmJY",
   "metadata": {
     "name": "escrow_contract",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "spec": "0.1.0",
     "description": "Created with Anchor"
   },
