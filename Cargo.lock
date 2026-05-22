@@ -1259,6 +1259,7 @@ dependencies = [
  "pinocchio-system",
  "raiku-programs-meta",
  "solana-account-view",
+ "solana-address 2.6.0",
  "solana-program-log",
 ]
 

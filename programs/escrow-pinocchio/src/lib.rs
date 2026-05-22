@@ -35,7 +35,7 @@ entrypoint!(process_instruction);
 #[repr(C)]
 #[derive(Zeroable, Pod, Clone, Copy)]
 struct VaultData {
-    owner: [u8; 32],
+    owner: Address,
     closing_epoch: u64,
 }
 
@@ -72,8 +72,7 @@ impl Instruction for Deposit {
             }
             .invoke_signed(&signers)?;
 
-            *vault.data_mut()? = VaultData { owner: *user.address().as_array(), closing_epoch: 0 };
-
+            *vault.data_mut()? = VaultData { owner: *user.address(), closing_epoch: 0 };
             Ok(())
         } else {
             Transfer { to: vault, from: user, lamports: self.amount }.invoke()?;
@@ -100,11 +99,16 @@ impl Instruction for SettlePayment {
         if !is_valid_tip_payment_pda(tip_account.address()) {
             return Err(ProgramError::InvalidAccountOwner);
         }
-        if vault.data::<VaultData>()?.owner != user.address().as_ref() {
+        if vault.data::<VaultData>()?.owner != *user.address() {
             return Err(ProgramError::InvalidAccountOwner);
         }
 
-        vault.set_lamports(vault.lamports() - self.amount_lamports);
+        vault.set_lamports(
+            vault
+                .lamports()
+                .checked_sub(self.amount_lamports)
+                .ok_or(ProgramError::InsufficientFunds)?,
+        );
         tip_account.set_lamports(tip_account.lamports() + self.amount_lamports);
 
         log!("Settled {} lamports from user to tip account", self.amount_lamports);
