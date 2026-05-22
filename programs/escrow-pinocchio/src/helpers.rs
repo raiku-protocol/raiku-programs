@@ -16,40 +16,33 @@ where
     T: Instruction + AnyBitPattern,
 {
     fn from_data(data: &[u8]) -> Result<Option<Self>, ProgramError> {
-        if data[..8] != Self::DISCRIMINATOR {
+        let (disc, data) = data.split_at_checked(8).ok_or(ProgramError::InvalidInstructionData)?;
+        if disc != Self::DISCRIMINATOR {
             return Ok(None);
         }
-        if data[8..].len() != core::mem::size_of::<T>() {
-            return Err(ProgramError::InvalidInstructionData);
-        }
-        Ok(Some(bytemuck::cast_slice::<u8, T>(&data[8..])[0]))
+        let t =
+            bytemuck::try_from_bytes(&data).map_err(|_| ProgramError::InvalidInstructionData)?;
+        Ok(Some(*t))
     }
 }
 
 pub trait AccountViewExt {
-    //fn set_data<T: Pod>(&mut self, data: T) -> ProgramResult;
     fn data<T: Pod>(&self) -> Result<Ref<'_, T>, ProgramError>;
     fn data_mut<T: Pod>(&mut self) -> Result<RefMut<'_, T>, ProgramError>;
 }
 
 impl AccountViewExt for AccountView {
-    // fn set_data<T: Pod>(&mut self, data: T) -> ProgramResult {
-    //     let mut data_buf = self.try_borrow_mut()?;
-    //     let data_slice = &[data];
-    //     let byte_slice = bytemuck::cast_slice(data_slice);
-    //     if byte_slice.len() != data_buf.len() {
-    //         return Err(ProgramError::InvalidAccountData);
-    //     }
-    //     data_buf.copy_from_slice(byte_slice);
-    //     Ok(())
-    // }
-
     fn data_mut<T: Pod>(&mut self) -> Result<RefMut<'_, T>, ProgramError> {
-        self.try_borrow_mut()
-            .map(|borrow| RefMut::map(RefMut::map(borrow, bytemuck::cast_slice_mut), |s| &mut s[0]))
+        self.try_borrow_mut().and_then(|borrow| {
+            RefMut::try_map(borrow, bytemuck::try_from_bytes_mut)
+                .map_err(|_| ProgramError::InvalidInstructionData)
+        })
     }
 
     fn data<T: Pod>(&self) -> Result<Ref<'_, T>, ProgramError> {
-        self.try_borrow().map(|borrow| Ref::map(Ref::map(borrow, bytemuck::cast_slice), |s| &s[0]))
+        self.try_borrow().and_then(|borrow| {
+            Ref::try_map(borrow, bytemuck::try_from_bytes)
+                .map_err(|_| ProgramError::InvalidInstructionData)
+        })
     }
 }
