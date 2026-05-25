@@ -128,7 +128,7 @@ pub mod escrow_contract {
     /// in which it was initiated, plus a margin of CLOSURE_SETTLEMENT_SLOTS
     /// slots from the start of that epoch to allow pending settlements to clear.
     pub fn finalize_closure(ctx: Context<FinalizeClosure>) -> Result<()> {
-        let vault = &mut ctx.accounts.user_vault;
+        let vault = &ctx.accounts.user_vault;
         let clock = Clock::get().expect("Should be able to get the clock from onchain");
 
         // Make sure closure was requested
@@ -146,19 +146,7 @@ pub mod escrow_contract {
         let slots_into_epoch = clock.slot.saturating_sub(epoch_start_slot);
         require!(slots_into_epoch >= CLOSURE_SETTLEMENT_SLOTS, ErrorCode::UnripeForClosing);
 
-        // Get account info for lamport manipulation
-        let vault_account_info = vault.to_account_info();
-        let user_account_info = ctx.accounts.user.to_account_info();
-
-        // Transfer all lamports (deposits + rent exemption) from vault to user.
-        // When lamports reach 0, Solana runtime garbage collects the account.
-        let vault_lamports = vault_account_info.lamports();
-
-        **vault_account_info.lamports.borrow_mut() = 0;
-        **user_account_info.lamports.borrow_mut() =
-            user_account_info.lamports().checked_add(vault_lamports).ok_or(ErrorCode::Overflow)?;
-
-        msg!("Account closed, returned {} lamports to user", vault_lamports);
+        msg!("Account closed");
         Ok(())
     }
 }
@@ -230,6 +218,7 @@ pub struct FinalizeClosure<'info> {
     /// User's existing vault PDA - must exist and have sufficient balance
     #[account(
         mut,
+        close = user,
         seeds = [b"user-vault", user.key().as_ref()],
         bump = user_vault.bump,
         constraint = user_vault.owner == user.key() @ ErrorCode::InvalidVaultOwner
