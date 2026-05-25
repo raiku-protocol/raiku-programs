@@ -35,7 +35,7 @@ pub mod escrow_contract {
 
     /// Deposits SOL from user to their vault PDA
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-        require!(amount > MIN_DEPOSIT, ErrorCode::DepositBelowMinimum);
+        require!(amount >= MIN_DEPOSIT, ErrorCode::DepositBelowMinimum);
 
         // Transfer SOL from user to vault
         let cpi_context = CpiContext::new(
