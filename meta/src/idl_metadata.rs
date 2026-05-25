@@ -1,36 +1,4 @@
 #![allow(non_snake_case)]
-pub mod tip_payment {
-  pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX");
-  pub mod instructions {
-    pub mod change_block_builder {
-      pub const DISCRIMINATOR: [u8; 8] = [134, 80, 38, 137, 165, 21, 114, 123];
-    }
-    pub mod change_tip_receiver {
-      pub const DISCRIMINATOR: [u8; 8] = [69, 99, 22, 71, 11, 231, 86, 143];
-    }
-    pub mod initialize {
-      pub const DISCRIMINATOR: [u8; 8] = [175, 175, 109, 31, 13, 152, 155, 237];
-    }
-  }
-  pub mod accounts {
-    pub mod Config {
-      pub const DISCRIMINATOR: [u8; 8] = [155, 12, 170, 224, 30, 250, 204, 130];
-    }
-    pub mod TipPaymentAccount {
-      pub const DISCRIMINATOR: [u8; 8] = [201, 33, 244, 116, 224, 68, 97, 40];
-    }
-  }
-  pub mod errors {
-    #[repr(u32)]
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum ErrorCode {
-      ArithmeticError = 6000,
-      InvalidFee = 6001,
-      InvalidTipReceiver = 6002,
-      InvalidBlockBuilder = 6003,
-    }
-  }
-}
 pub mod escrow_contract {
   pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("ZXg7U1Jp2SQ4NEdzAW3F678CNjbkeS71GyVj6TesmJY");
   pub mod instructions {
@@ -143,6 +111,38 @@ pub mod tip_distribution {
       InvalidProof = 6011,
       /// The claim status account is not ready to be closed.
       PrematureCloseClaimStatus = 6012,
+    }
+  }
+}
+pub mod tip_payment {
+  pub const PROGRAM_ID: solana_pubkey::Pubkey = solana_pubkey::pubkey!("2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX");
+  pub mod instructions {
+    pub mod change_block_builder {
+      pub const DISCRIMINATOR: [u8; 8] = [134, 80, 38, 137, 165, 21, 114, 123];
+    }
+    pub mod change_tip_receiver {
+      pub const DISCRIMINATOR: [u8; 8] = [69, 99, 22, 71, 11, 231, 86, 143];
+    }
+    pub mod initialize {
+      pub const DISCRIMINATOR: [u8; 8] = [175, 175, 109, 31, 13, 152, 155, 237];
+    }
+  }
+  pub mod accounts {
+    pub mod Config {
+      pub const DISCRIMINATOR: [u8; 8] = [155, 12, 170, 224, 30, 250, 204, 130];
+    }
+    pub mod TipPaymentAccount {
+      pub const DISCRIMINATOR: [u8; 8] = [201, 33, 244, 116, 224, 68, 97, 40];
+    }
+  }
+  pub mod errors {
+    #[repr(u32)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum ErrorCode {
+      ArithmeticError = 6000,
+      InvalidFee = 6001,
+      InvalidTipReceiver = 6002,
+      InvalidBlockBuilder = 6003,
     }
   }
 }

@@ -94,12 +94,16 @@ fn idl_metadata() {
 
     println!("cargo::rerun-if-changed={rel_idl_path}");
 
-    for idl in std::fs::read_dir(rel_idl_path)
+    let mut idl_paths = std::fs::read_dir(rel_idl_path)
         .unwrap()
         .map(|res| res.map(|e| e.path()))
         .collect::<Result<Vec<_>, std::io::Error>>()
-        .unwrap()
-    {
+        .unwrap();
+    // Sort so the generated file is deterministic across filesystems —
+    // `read_dir` returns entries in OS-dependent order.
+    idl_paths.sort();
+
+    for idl in idl_paths {
         let idl = idl.to_str().unwrap();
         println!("cargo::rerun-if-changed={idl}");
         process_idl(&std::fs::read(idl).unwrap(), &mut out);
