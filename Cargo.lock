@@ -1210,6 +1210,7 @@ version = "0.1.5"
 dependencies = [
  "anchor-lang",
  "raiku-programs-meta",
+ "solana-native-token",
 ]
 
 [[package]]

@@ -252,13 +252,6 @@
             "Tip payment account - must be one of the 8 valid tip-payment PDAs"
           ],
           "writable": true
-        },
-        {
-          "name": "system_program",
-          "docs": [
-            "The Solana System Program"
-          ],
-          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [

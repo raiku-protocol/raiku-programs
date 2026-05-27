@@ -1,11 +1,8 @@
 use anchor_lang::{prelude::*, system_program, Discriminator};
 use raiku_programs_meta::TIP_ACCOUNTS;
+use solana_native_token::LAMPORTS_PER_SOL;
 
 declare_id!("ZXg7U1Jp2SQ4NEdzAW3F678CNjbkeS71GyVj6TesmJY");
-
-/// The number of lamports in a single SOL.
-/// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
-pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
 
 /// The minimum amount of SOL that can be deposited.
 /// Currently the minimum is 1/100 of a SOL.
@@ -188,9 +185,6 @@ pub struct SettlePayment<'info> {
     /// CHECK: Verified against derived tip-payment PDAs in instruction logic
     #[account(mut)]
     pub tip_account: UncheckedAccount<'info>,
-
-    /// The Solana System Program
-    pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
