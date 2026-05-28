@@ -2,7 +2,7 @@
   "address": "ACtcK99427U2aqQN8LqJx286fHoTX3kTM6VxFogw2qew",
   "metadata": {
     "name": "tip_distribution",
-    "version": "0.1.5",
+    "version": "0.2.0",
     "spec": "0.1.0",
     "description": "Tip Distribution Program"
   },

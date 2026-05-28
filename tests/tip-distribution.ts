@@ -105,6 +105,21 @@ describe("tip-distribution", () => {
     );
   }
 
+  // initialize_tip_distribution_account requires the supplied epoch to match
+  // the validator's current epoch when the tx lands. With slots_per_epoch=32 in
+  // Anchor.toml each epoch lasts ~13s, so a tx submitted near the boundary can
+  // land in the next epoch and fail with InvalidEpoch. Wait until enough slots
+  // remain in the current epoch for the tx to confirm safely.
+  async function epochWithSlack(minSlackSlots: number = 12): Promise<number> {
+    while (true) {
+      const info = await provider.connection.getEpochInfo();
+      if (info.slotsInEpoch - info.slotIndex >= minSlackSlots) {
+        return info.epoch;
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
   // Helper function to initialize a TDA
   async function initializeTDA(
     validatorIdentity: Keypair,
@@ -112,8 +127,7 @@ describe("tip-distribution", () => {
     merkleRootUploadAuthority: PublicKey,
     validatorCommissionBps: number = 500
   ): Promise<{ tdaPda: PublicKey; epoch: number }> {
-    const epochInfo = await provider.connection.getEpochInfo();
-    const epoch = epochInfo.epoch;
+    const epoch = await epochWithSlack();
 
     const [tdaPda] = deriveTdaPda(voteAccount.publicKey, epoch);
 
