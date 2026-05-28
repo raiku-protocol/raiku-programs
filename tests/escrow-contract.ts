@@ -457,6 +457,39 @@ describe("escrow contract", () => {
         "User should have received vault funds back"
       );
     });
+
+    // Regression for the SFT-2192 finding: pre-fix the slot margin re-applied at
+    // the start of every epoch, so finalizing in the first CLOSURE_SETTLEMENT_SLOTS
+    // of epoch closing_epoch+2 (or later) would falsely fail with UnripeForClosing.
+    it("Allows finalize at the start of epochs after the first eligible one", async () => {
+      // Avoid the same race the prior test guards against: ensure initiateClosure
+      // doesn't bleed into the next epoch on its own.
+      let epochInfo = await provider.connection.getEpochInfo("confirmed");
+      if (epochInfo.slotIndex > epochInfo.slotsInEpoch - 4) {
+        await waitForNextEpoch();
+      }
+
+      const initiateSig = await program.methods.initiateClosure().rpc();
+      const closingEpoch = await getEpochForTransaction(initiateSig);
+
+      // Wait past the first eligible epoch (closing_epoch + 1) so we land in
+      // closing_epoch + 2 — where the slot margin must no longer apply.
+      while (
+        (await provider.connection.getEpochInfo("confirmed")).epoch <
+        closingEpoch + 2
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+
+      // Don't wait for the slot margin to elapse — finalize immediately. Pre-fix
+      // this would fail with UnripeForClosing for the first 16 slots of the epoch.
+      await program.methods.finalizeClosure().rpc();
+
+      const vaultAccountInfo = await provider.connection.getAccountInfo(
+        userVault
+      );
+      assert.isNull(vaultAccountInfo, "Vault account should be closed");
+    });
   });
 
   // Regression for the SETTLE_PAYMENT_CU_LIMIT=10K bug: pre-fix, `settle_payment`'s

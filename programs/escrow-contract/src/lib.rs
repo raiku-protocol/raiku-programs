@@ -136,12 +136,17 @@ pub mod escrow_contract {
         // Must be in a strictly later epoch
         require!(clock.epoch > closing_epoch, ErrorCode::UnripeForClosing);
 
-        // Within that later epoch, enforce a slot margin so that any settlements
-        // that were submitted near the epoch boundary have time to land.
-        let epoch_schedule = EpochSchedule::get().expect("Should be able to get epoch schedule");
-        let epoch_start_slot = epoch_schedule.get_first_slot_in_epoch(clock.epoch);
-        let slots_into_epoch = clock.slot.saturating_sub(epoch_start_slot);
-        require!(slots_into_epoch >= CLOSURE_SETTLEMENT_SLOTS, ErrorCode::UnripeForClosing);
+        // The slot margin only protects the boundary into the first eligible epoch
+        // (closing_epoch + 1) — pending settlements from `closing_epoch` may still
+        // be landing in its opening slots. From closing_epoch + 2 onward they have
+        // long since cleared, so no per-epoch slot gate applies.
+        if clock.epoch == closing_epoch + 1 {
+            let epoch_schedule =
+                EpochSchedule::get().expect("Should be able to get epoch schedule");
+            let epoch_start_slot = epoch_schedule.get_first_slot_in_epoch(clock.epoch);
+            let slots_into_epoch = clock.slot.saturating_sub(epoch_start_slot);
+            require!(slots_into_epoch >= CLOSURE_SETTLEMENT_SLOTS, ErrorCode::UnripeForClosing);
+        }
 
         msg!("Account closed");
         Ok(())
