@@ -111,6 +111,8 @@ pub mod tip_distribution {
       InvalidProof = 6011,
       /// The claim status account is not ready to be closed.
       PrematureCloseClaimStatus = 6012,
+      /// The claim would leave the tip distribution account below its rent-exempt minimum.
+      InsufficientFunds = 6013,
     }
   }
 }
