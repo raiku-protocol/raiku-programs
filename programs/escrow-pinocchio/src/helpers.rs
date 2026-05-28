@@ -7,11 +7,13 @@ pub trait Instruction {
     fn invoke(self, program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult;
 }
 
-pub trait FromData: Sized {
+pub trait InstructionExt: Sized {
     fn from_data(data: &[u8]) -> Result<Option<Self>, ProgramError>;
+    fn try_invoke(id: &Address, accounts: &mut [AccountView], data: &[u8])
+        -> Option<ProgramResult>;
 }
 
-impl<T> FromData for T
+impl<T> InstructionExt for T
 where
     T: Instruction + AnyBitPattern,
 {
@@ -23,6 +25,18 @@ where
         let t =
             bytemuck::try_from_bytes(&data).map_err(|_| ProgramError::InvalidInstructionData)?;
         Ok(Some(*t))
+    }
+
+    fn try_invoke(
+        id: &Address,
+        accounts: &mut [AccountView],
+        data: &[u8],
+    ) -> Option<ProgramResult> {
+        match Self::from_data(data) {
+            Ok(Some(instr)) => Some(instr.invoke(id, accounts)),
+            Ok(None) => None,
+            Err(e) => Some(Err(e)),
+        }
     }
 }
 

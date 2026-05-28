@@ -2,11 +2,11 @@
 
 use bytemuck::{AnyBitPattern, Pod, Zeroable};
 use pinocchio::{
-    cpi::Signer, entrypoint, error::ProgramError, instruction::seeds, AccountView, Address,
-    ProgramResult,
+    cpi::Signer, entrypoint, error::ProgramError, instruction::seeds, AccountView, ProgramResult,
 };
 use pinocchio_system::instructions::{CreateAccount, Transfer};
 use raiku_programs_meta::escrow_contract;
+use solana_address::Address;
 use solana_program_log::log;
 
 mod helpers;
@@ -22,12 +22,7 @@ pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
 
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account: &Address) -> bool {
-    for (pda, _) in raiku_programs_meta::TIP_ACCOUNTS.iter() {
-        if pda.as_array() == account.as_array() {
-            return true;
-        }
-    }
-    false
+    raiku_programs_meta::TIP_ACCOUNTS.iter().any(|pda| pda.0.as_array() == account.as_array())
 }
 
 entrypoint!(process_instruction);
@@ -49,7 +44,7 @@ struct Deposit {
 impl Instruction for Deposit {
     const DISCRIMINATOR: [u8; 8] = escrow_contract::instructions::deposit::DISCRIMINATOR;
 
-    fn invoke(self: Self, program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+    fn invoke(self: Self, id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
         let [user, vault, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
@@ -66,7 +61,7 @@ impl Instruction for Deposit {
             CreateAccount {
                 to: vault,
                 space: SPACE as u64,
-                owner: program_id,
+                owner: id,
                 from: user,
                 lamports: self.amount,
             }
@@ -92,7 +87,7 @@ struct SettlePayment {
 impl Instruction for SettlePayment {
     const DISCRIMINATOR: [u8; 8] = escrow_contract::instructions::settle_payment::DISCRIMINATOR;
 
-    fn invoke(self: Self, _program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+    fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
         let [user, vault, tip_account, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
@@ -117,15 +112,11 @@ impl Instruction for SettlePayment {
 }
 
 pub fn process_instruction(
-    program_id: &Address,
+    id: &Address,
     accounts: &mut [AccountView],
-    instruction_data: &[u8],
+    data: &[u8],
 ) -> ProgramResult {
-    if let Some(deposit) = Deposit::from_data(instruction_data)? {
-        deposit.invoke(program_id, accounts)?;
-    } else if let Some(settle) = SettlePayment::from_data(instruction_data)? {
-        settle.invoke(program_id, accounts)?;
-    }
-
-    Ok(())
+    None.or_else(|| Deposit::try_invoke(id, accounts, data))
+        .or_else(|| SettlePayment::try_invoke(id, accounts, data))
+        .unwrap_or(Err(ProgramError::InvalidInstructionData))
 }

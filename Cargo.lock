@@ -1244,10 +1244,11 @@ checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
 name = "escrow-contract"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anchor-lang",
  "raiku-programs-meta",
+ "solana-native-token",
 ]
 
 [[package]]
@@ -4201,7 +4202,7 @@ checksum = "1f3ccbac311fea05f86f61904b462b55fb3df8837a366dfc601a0161d0532f20"
 
 [[package]]
 name = "tip-distribution"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anchor-lang",
  "solana-keccak-hasher",
@@ -4210,7 +4211,7 @@ dependencies = [
 
 [[package]]
 name = "tip-payment"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anchor-lang",
  "solana-sdk-ids",
