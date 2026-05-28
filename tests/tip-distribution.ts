@@ -1421,6 +1421,130 @@ describe("tip-distribution", () => {
       });
     });
 
+    describe("rent exemption", () => {
+      // Funds the TDA with exactly `fund` lamports on top of its rent-exempt
+      // minimum, uploads a single-claimant root with max_total_claim == claim,
+      // and returns everything needed to attempt the claim.
+      async function setupUnderfunded(claimAmount: BN, fund: number) {
+        const claimant = await generateAccount(0.1 * LAMPORTS_PER_SOL);
+        const entries: TreeNode[] = [{ claimant: claimant.publicKey, amount: claimAmount }];
+
+        const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();
+        const merkleRootUploadAuthority = await generateAccount(1 * LAMPORTS_PER_SOL);
+
+        const { tdaPda, epoch } = await initializeTDA(
+          validatorIdentity,
+          voteAccount,
+          merkleRootUploadAuthority.publicKey
+        );
+
+        // After init the TDA holds exactly its rent-exempt minimum.
+        const rentExemptMin = await provider.connection.getBalance(tdaPda);
+
+        if (fund > 0) {
+          const airdropSig = await provider.connection.requestAirdrop(tdaPda, fund);
+          await provider.connection.confirmTransaction(airdropSig, "confirmed");
+        }
+
+        const tree = new KeccakMerkleTree(entries);
+        const root = tree.getRoot();
+
+        // max_total_claim == claim so the ExceedsMaxClaim check passes and we
+        // exercise the rent floor specifically.
+        await program.methods
+          .uploadMerkleRoot(
+            Array.from(root) as number[],
+            claimAmount,
+            new BN(entries.length),
+            new BN(epoch)
+          )
+          .accounts({
+            tipDistributionAccount: tdaPda,
+            validatorVoteAccount: voteAccount.publicKey,
+            signer: merkleRootUploadAuthority.publicKey,
+          })
+          .signers([merkleRootUploadAuthority])
+          .rpc();
+
+        const [claimStatusPda] = deriveClaimStatusPda(claimant.publicKey, tdaPda);
+
+        return { claimant, tdaPda, epoch, tree, claimStatusPda, rentExemptMin };
+      }
+
+      it("fails when a claim would drain the TDA below its rent-exempt minimum", async () => {
+        const claimAmount = new BN(1_000_000);
+
+        // One lamport short of the claim: the transfer would leave the TDA at
+        // (rent - 1), below the floor, without underflowing.
+        const { claimant, tdaPda, epoch, tree, claimStatusPda, rentExemptMin } =
+          await setupUnderfunded(claimAmount, claimAmount.toNumber() - 1);
+
+        try {
+          await program.methods
+            .claim(new BN(epoch), claimAmount, KeccakMerkleTree.proofToNumbers(tree.getProof(0)))
+            .accounts({
+              tipDistributionAccount: tdaPda,
+              claimStatus: claimStatusPda,
+              claimant: claimant.publicKey,
+              payer: provider.wallet.publicKey,
+              systemProgram: SystemProgram.programId,
+            })
+            .rpc();
+          assert.fail("Should have thrown an error");
+        } catch (err) {
+          assert.include(err.message, "InsufficientFunds");
+        }
+
+        // The failed claim must be a no-op: balance unchanged, nothing tracked.
+        const tdaBalance = await provider.connection.getBalance(tdaPda);
+        assert.equal(
+          tdaBalance,
+          rentExemptMin + claimAmount.toNumber() - 1,
+          "TDA balance should be unchanged after the failed claim"
+        );
+        const tda = await program.account.tipDistributionAccount.fetch(tdaPda);
+        assert.equal(tda.merkleRoot.totalFundsClaimed.toNumber(), 0);
+        assert.equal(tda.merkleRoot.numNodesClaimed.toNumber(), 0);
+      });
+
+      it("succeeds when the claim leaves exactly the rent-exempt minimum", async () => {
+        const claimAmount = new BN(1_000_000);
+
+        // Funded with exactly the claim amount: the transfer leaves the TDA at
+        // precisely the rent floor, which is allowed (the check is inclusive).
+        const { claimant, tdaPda, epoch, tree, claimStatusPda, rentExemptMin } =
+          await setupUnderfunded(claimAmount, claimAmount.toNumber());
+
+        const claimantBalanceBefore = await provider.connection.getBalance(claimant.publicKey);
+
+        await program.methods
+          .claim(new BN(epoch), claimAmount, KeccakMerkleTree.proofToNumbers(tree.getProof(0)))
+          .accounts({
+            tipDistributionAccount: tdaPda,
+            claimStatus: claimStatusPda,
+            claimant: claimant.publicKey,
+            payer: provider.wallet.publicKey,
+            systemProgram: SystemProgram.programId,
+          })
+          .rpc();
+
+        const claimantBalanceAfter = await provider.connection.getBalance(claimant.publicKey);
+        assert.equal(
+          claimantBalanceAfter - claimantBalanceBefore,
+          claimAmount.toNumber(),
+          "Claimant should receive the full claim"
+        );
+
+        // TDA drained down to exactly its rent-exempt minimum.
+        const tdaBalance = await provider.connection.getBalance(tdaPda);
+        assert.equal(
+          tdaBalance,
+          rentExemptMin,
+          "TDA should retain exactly its rent-exempt minimum"
+        );
+      });
+    });
+
     describe("merkle root requirements", () => {
       it("fails when no merkle root uploaded", async () => {
         const { validatorIdentity, voteAccount } = await createValidatorAndVoteAccount();

@@ -837,6 +837,11 @@
       "code": 6012,
       "name": "PrematureCloseClaimStatus",
       "msg": "The claim status account is not ready to be closed."
+    },
+    {
+      "code": 6013,
+      "name": "InsufficientFunds",
+      "msg": "The claim would leave the tip distribution account below its rent-exempt minimum."
     }
   ],
   "types": [
