@@ -1,5 +1,5 @@
 [workspace]
-members = ["meta", "programs/*", "tests/litesvm"]
+members = ["meta", "pinocchio/*", "programs/*", "tests/litesvm"]
 resolver = "2"
 
 [workspace.package]
