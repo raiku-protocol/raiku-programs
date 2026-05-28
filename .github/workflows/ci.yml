@@ -46,8 +46,10 @@ jobs:
           echo "$RAIKU_ESCROW_CONTRACT_KEYPAIR" > target/deploy/escrow_contract-keypair.json
           echo "$RAIKU_TIP_PAYMENT_KEYPAIR" > target/deploy/tip_payment-keypair.json
           echo "$RAIKU_TIP_DISTRIBUTION_KEYPAIR" > target/deploy/tip_distribution-keypair.json
-      - name: Build
+      - name: Build Anchor
         run: anchor build
+      - name: Build Pinocchio
+        run: scripts/build-pinocchio.sh
       - name: Run anchor tests
         run: anchor test --validator legacy -- --features testing
       - name: Run litesvm tests
