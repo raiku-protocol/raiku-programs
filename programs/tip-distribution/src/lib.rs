@@ -201,8 +201,8 @@ pub mod tip_distribution {
         claim_status.expires_at = tda.expires_at;
         claim_status.bump = ctx.bumps.claim_status;
 
-        // Transfer lamports from TDA to claimant
-        TipDistributionAccount::transfer_lamports(
+        // Transfer lamports from TDA to claimant, keeping the TDA rent-exempt.
+        TipDistributionAccount::claim_funds(
             tda.to_account_info(),
             ctx.accounts.claimant.to_account_info(),
             amount,
@@ -272,6 +272,9 @@ pub enum ErrorCode {
 
     #[msg("The claim status account is not ready to be closed.")]
     PrematureCloseClaimStatus,
+
+    #[msg("The claim would leave the tip distribution account below its rent-exempt minimum.")]
+    InsufficientFunds,
 }
 
 // ============================================================================

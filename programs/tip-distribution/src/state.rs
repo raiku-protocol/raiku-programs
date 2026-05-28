@@ -2,7 +2,7 @@
 
 use anchor_lang::prelude::*;
 
-use crate::ErrorCode::{AccountValidationFailure, ArithmeticError};
+use crate::ErrorCode::{AccountValidationFailure, ArithmeticError, InsufficientFunds};
 
 /// Singleton configuration account for the tip distribution program.
 #[account]
@@ -97,6 +97,21 @@ impl TipDistributionAccount {
         Self::transfer_lamports(from, to, amount)?;
 
         Ok(amount)
+    }
+
+    /// Transfers `amount` lamports out while guaranteeing the account keeps its
+    /// rent-exempt minimum. Used by `claim` so a claim can never drain the TDA
+    /// below rent exemption (or to exactly zero, which would close the account).
+    pub fn claim_funds(from: AccountInfo, to: AccountInfo, amount: u64) -> Result<()> {
+        let rent = Rent::get()?;
+        let min_rent_lamports = rent.minimum_balance(from.data_len());
+
+        let remaining = from.lamports().checked_sub(amount).ok_or(ArithmeticError)?;
+        if remaining < min_rent_lamports {
+            return Err(InsufficientFunds.into());
+        }
+
+        Self::transfer_lamports(from, to, amount)
     }
 
     pub fn transfer_lamports(from: AccountInfo, to: AccountInfo, amount: u64) -> Result<()> {
