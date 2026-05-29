@@ -6,6 +6,7 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: true
   RAIKU_ESCROW_CONTRACT_KEYPAIR: ${{ secrets.RAIKU_ESCROW_CONTRACT_KEYPAIR }}
   RAIKU_TIP_PAYMENT_KEYPAIR: ${{ secrets.RAIKU_TIP_PAYMENT_KEYPAIR }}
   RAIKU_TIP_DISTRIBUTION_KEYPAIR: ${{ secrets.RAIKU_TIP_DISTRIBUTION_KEYPAIR }}
@@ -16,11 +17,16 @@ permissions:
 jobs:
   release:
     runs-on: namespace-profile-16vcpu-32ram-3
-    container: solanafoundation/anchor:v0.32.1
+    container:
+      image: solanafoundation/anchor:v1.0.2
+      options: --security-opt seccomp=unconfined --cap-add=SYS_ADMIN --cap-add=SYS_RESOURCE
     timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
+      - name: Configure git to fetch private raiku-sdk via PAT
+        run: |
+          git config --global url."https://x-access-token:${{ secrets.RAIKU_SDK_PAT }}@github.com/".insteadOf "ssh://git@github.com/"
       - name: Generate new keygen
         run: solana-keygen new --no-bip39-passphrase
       - name: Set solana target cluster to local
