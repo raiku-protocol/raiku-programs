@@ -1240,7 +1240,6 @@ dependencies = [
  "pinocchio-system",
  "raiku-programs-meta",
  "raiku-types",
- "solana-account-view",
  "solana-address 2.6.0",
  "solana-keypair",
  "solana-signer",
@@ -1359,13 +1358,10 @@ dependencies = [
  "pinocchio",
  "raiku-programs-meta",
  "raiku-types",
- "solana-account-view",
- "solana-address 2.6.0",
  "solana-instruction",
  "solana-keypair",
  "solana-pubkey 3.0.0",
  "solana-signer",
- "solana-system-program",
  "solana-transaction",
 ]
 
@@ -2055,6 +2051,7 @@ dependencies = [
 [[package]]
 name = "raiku-types"
 version = "0.1.0"
+source = "git+ssh://git@github.com/raiku-protocol/raiku-sdk.git?rev=e78e9d36c7178674e20bcca8b1c6b775d746469d#e78e9d36c7178674e20bcca8b1c6b775d746469d"
 dependencies = [
  "bytemuck",
  "serde",
