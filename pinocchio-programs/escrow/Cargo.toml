@@ -1,5 +1,5 @@
 [package]
-name = "escrow-contract-pinoccio"
+name = "escrow"
 version = "0.2.0"
 edition = "2021"
 
@@ -12,9 +12,14 @@ bytemuck = { workspace = true, features = ["derive"] }
 pinocchio = { workspace = true }
 pinocchio-system = { workspace = true }
 raiku-programs-meta = { workspace = true }
+raiku-types = { workspace = true }
 solana-account-view = { workspace = true }
-solana-address = { workspace = true, features = ["bytemuck"] }
-solana-program-log = { workspace = true }
+solana-address = { workspace = true }
+solana-signer = { workspace = true }
+geppetto = { workspace = true }
+
+[features]
+testing = ["geppetto/testing"]
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

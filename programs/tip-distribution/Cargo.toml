@@ -23,7 +23,7 @@ testing = []
 
 [dependencies]
 anchor-lang = { workspace = true }
-solana-keccak-hasher = { workspace = true }
+solana-keccak-hasher = { workspace = true, features = ["sha3"] }
 solana-sdk-ids = { workspace = true }
 
 [lints.rust]

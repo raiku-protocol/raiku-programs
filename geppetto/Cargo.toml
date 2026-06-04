@@ -1,0 +1,25 @@
+[package]
+name = "geppetto"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+
+[dependencies]
+raiku-programs-meta = { workspace = true }
+raiku-types = { workspace = true }
+solana-system-program = { workspace = true, optional = true }
+pinocchio = { workspace = true }
+
+bytemuck = { workspace = true }
+solana-account-view = { workspace = true }
+solana-address = { workspace = true }
+solana-instruction = { workspace = true }
+solana-pubkey = { workspace = true }
+solana-signer = { workspace = true }
+solana-transaction = { workspace = true, optional = true }
+solana-keypair = { workspace = true, optional = true }
+
+litesvm = { workspace = true, optional = true }
+
+[features]
+testing = ["litesvm", "solana-keypair", "solana-system-program", "solana-transaction"]
