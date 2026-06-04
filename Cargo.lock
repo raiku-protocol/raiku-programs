@@ -1242,7 +1242,10 @@ dependencies = [
  "raiku-types",
  "solana-account-view",
  "solana-address 2.6.0",
+ "solana-keypair",
  "solana-signer",
+ "solana-system-program",
+ "solana-transaction",
 ]
 
 [[package]]
