@@ -65,8 +65,7 @@ impl Context {
             Ok(meta) => {
                 self.cus_total += meta.compute_units_consumed;
             }
-            Err(e) => {
-                println!("error! {e:?}");
+            Err(_) => {
                 return Err(());
             }
         };

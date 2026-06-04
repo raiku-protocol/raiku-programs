@@ -44,7 +44,7 @@ fn settle_payment(
     user: &Keypair,
     vault: Address,
     tip_account: Address,
-) {
+) -> Result<(), ()> {
     let tx = Transaction::new_signed_with_payer(
         &[escrow::SettlePayment { amount, slot: 0, nonce: 0 }.as_instruction(
             meta::escrow_contract::PROGRAM_ID,
@@ -60,7 +60,7 @@ fn settle_payment(
         context.svm.latest_blockhash(),
     );
 
-    context.transact(tx).expect("fueil");
+    context.transact(tx)
 }
 
 impl TestCase for TestDeposit {
@@ -143,32 +143,23 @@ impl TestCase for TestSettlePayment {
         let vault = deposit_to_vault(&mut context, &alice, amount);
 
         for (tip, _) in &meta::TIP_ACCOUNTS {
-            settle_payment(&mut context, settle, &alice, vault, *tip);
+            settle_payment(&mut context, settle, &alice, vault, *tip).unwrap();
 
             let tip_account = context.svm.get_account(&tip).unwrap();
 
             assert_eq!(tip_account.lamports, settle.lamports())
         }
 
-        // let tip_account_trust_me_bro = context.empty_account();
+        let tip_account_trust_me_bro = context.empty_account().pubkey();
 
-        // // Reject foreign tip accounts
-        // assert!(context.settle(tip_account_trust_me_bro, 1, 1, settle.into()).is_err());
-        // assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
+        assert!(
+            settle_payment(&mut context, settle, &alice, vault, tip_account_trust_me_bro).is_err()
+        );
+        assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
 
         context.report();
     }
 }
-
-// pub struct TestInitiateClosure;
-
-// impl TestCase for TestInitiateClosure {
-//     const LABEL: &str = "initiate closure";
-
-//     fn run(_context: Context) {
-//         todo!();
-//     }
-// }
 
 mod tests {
     use geppetto::test::test_versions;
