@@ -5,9 +5,9 @@ use solana_keypair::Keypair;
 use solana_signer::Signer;
 use solana_transaction::Transaction;
 
-pub fn test_versions<C: TestCase>(label: &'static str) {
-    C::run(Context::new(Version::Anchor, label));
-    C::run(Context::new(Version::Pinocchio, label));
+pub fn test_versions<C: TestCase>() {
+    C::run(Context::new(Version::Anchor, C::LABEL));
+    C::run(Context::new(Version::Pinocchio, C::LABEL));
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -56,12 +56,17 @@ impl Context {
         alice
     }
 
+    pub fn empty_account(&mut self) -> Keypair {
+        Keypair::new()
+    }
+
     pub fn transact(&mut self, tx: Transaction) -> Result<(), ()> {
         match self.svm.send_transaction(tx) {
             Ok(meta) => {
                 self.cus_total += meta.compute_units_consumed;
             }
-            Err(_e) => {
+            Err(e) => {
+                println!("error! {e:?}");
                 return Err(());
             }
         };

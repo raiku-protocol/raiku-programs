@@ -77,10 +77,10 @@ impl Instruction for Deposit {
 
 #[repr(C)]
 #[derive(Zeroable, Pod, Clone, Copy)]
-struct SettlePayment {
-    slot: u64,
-    nonce: u64,
-    amount_lamports: u64,
+pub struct SettlePayment {
+    pub slot: u64,
+    pub nonce: u64,
+    pub amount: Lamports,
 }
 
 impl Instruction for SettlePayment {
@@ -100,10 +100,10 @@ impl Instruction for SettlePayment {
         vault.set_lamports(
             vault
                 .lamports()
-                .checked_sub(self.amount_lamports)
+                .checked_sub(self.amount.lamports())
                 .ok_or(ProgramError::InsufficientFunds)?,
         );
-        tip_account.set_lamports(tip_account.lamports() + self.amount_lamports);
+        tip_account.set_lamports(tip_account.lamports() + self.amount.lamports());
 
         // log!("Settled {} lamports from user to tip account", self.amount_lamports);
         Ok(())
