@@ -1,16 +1,14 @@
 #![no_std]
 
-use bytemuck::{AnyBitPattern, Pod, Zeroable};
+use bytemuck::{Pod, Zeroable};
+use geppetto::prelude::*;
 use pinocchio::{
     cpi::Signer, entrypoint, error::ProgramError, instruction::seeds, AccountView, ProgramResult,
 };
 use pinocchio_system::instructions::{CreateAccount, Transfer};
 use raiku_programs_meta::escrow_contract;
+use raiku_types::currency::{lamports, Lamports};
 use solana_address::Address;
-use solana_program_log::log;
-
-mod helpers;
-use helpers::*;
 
 /// The number of lamports in a single SOL.
 /// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
@@ -18,7 +16,7 @@ pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
 
 /// The minimum amount of SOL that can be deposited.
 /// Currently the minimum is 1/100 of a SOL.
-pub const MIN_DEPOSIT: u64 = LAMPORTS_PER_SOL / 100;
+pub const MIN_DEPOSIT: Lamports = lamports(LAMPORTS_PER_SOL / 100);
 
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account: &Address) -> bool {
@@ -34,11 +32,11 @@ struct VaultData {
     closing_epoch: u64,
 }
 
-#[repr(packed)]
-#[derive(AnyBitPattern, Clone, Copy)]
-struct Deposit {
-    amount: u64,
-    bump: [u8; 1],
+#[repr(C)]
+#[derive(Pod, Zeroable, Clone, Copy)]
+pub struct Deposit {
+    pub amount: Lamports,
+    pub bump: u64,
 }
 
 impl Instruction for Deposit {
@@ -50,10 +48,11 @@ impl Instruction for Deposit {
         };
 
         if self.amount < MIN_DEPOSIT {
-            log!("ERROR: Escrow deposit amount must be at least {}", MIN_DEPOSIT);
+            // log!("ERROR: Escrow deposit amount must be at least {}", MIN_DEPOSIT);
             return Err(ProgramError::InsufficientFunds);
         } else if vault.data_len() == 0 {
-            let seeds = seeds!(b"user-vault", user.address().as_ref(), &self.bump);
+            let bump = &[self.bump as u8];
+            let seeds = seeds!(b"user-vault", user.address().as_ref(), bump);
             let signers = [Signer::from(&seeds)];
 
             const SPACE: usize = core::mem::size_of::<VaultData>();
@@ -63,14 +62,14 @@ impl Instruction for Deposit {
                 space: SPACE as u64,
                 owner: id,
                 from: user,
-                lamports: self.amount,
+                lamports: self.amount.lamports(),
             }
             .invoke_signed(&signers)?;
 
             *vault.data_mut()? = VaultData { owner: *user.address(), closing_epoch: 0 };
             Ok(())
         } else {
-            Transfer { to: vault, from: user, lamports: self.amount }.invoke()?;
+            Transfer { to: vault, from: user, lamports: self.amount.lamports() }.invoke()?;
             Ok(())
         }
     }
@@ -106,7 +105,7 @@ impl Instruction for SettlePayment {
         );
         tip_account.set_lamports(tip_account.lamports() + self.amount_lamports);
 
-        log!("Settled {} lamports from user to tip account", self.amount_lamports);
+        // log!("Settled {} lamports from user to tip account", self.amount_lamports);
         Ok(())
     }
 }

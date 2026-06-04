@@ -5,4 +5,4 @@ RUSTFLAGS="-Cstrip=symbols \
            -Cpanic=abort \
            -Zlocation-detail=none \
            -Zunstable-options" \
-  cargo +nightly build-sbf --manifest-path pinocchio/escrow/Cargo.toml
+  cargo +nightly build-sbf --manifest-path pinocchio-programs/escrow/Cargo.toml
