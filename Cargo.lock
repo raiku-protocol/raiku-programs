@@ -1241,11 +1241,10 @@ dependencies = [
  "raiku-programs-meta",
  "raiku-types",
  "solana-address 2.6.0",
- "solana-clock",
  "solana-keypair",
- "solana-program-log",
  "solana-signer",
  "solana-system-program",
+ "solana-sysvar",
  "solana-transaction",
 ]
 
@@ -1360,12 +1359,11 @@ dependencies = [
  "pinocchio",
  "raiku-programs-meta",
  "raiku-types",
- "solana-clock",
  "solana-instruction",
  "solana-keypair",
- "solana-program-log",
  "solana-pubkey 3.0.0",
  "solana-signer",
+ "solana-sysvar",
  "solana-transaction",
 ]
 
@@ -3136,27 +3134,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4f04fa578707b3612b095f0c8e19b66a1233f7c42ca8082fcb3b745afcc0add6"
 dependencies = [
  "borsh",
-]
-
-[[package]]
-name = "solana-program-log"
-version = "1.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ffd48ddef444e6db138fb11bdb9ab8117bb830a78cef051a453454de5613039b"
-dependencies = [
- "solana-define-syscall 5.1.0",
- "solana-program-log-macro",
-]
-
-[[package]]
-name = "solana-program-log-macro"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73b234f83b71ba6b5d3236b69ba42ccb639907cb724bf58e94ce8398b51ac87c"
-dependencies = [
- "quote",
- "regex",
- "syn 2.0.117",
 ]
 
 [[package]]
