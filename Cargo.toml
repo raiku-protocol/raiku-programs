@@ -21,6 +21,7 @@ solana-account-meta = "9.0.0"
 solana-account-view = "2.0.0"
 
 solana-address = { version = "2", features = ["bytemuck"] }
+solana-clock = "3"
 solana-instruction = "3"
 
 solana-keccak-hasher = { version = "3.0.0" }

@@ -15,8 +15,16 @@ pub mod prelude {
 }
 
 pub trait Instruction {
-    const DISCRIMINATOR: [u8; 8];
+    fn discriminator(&self) -> [u8; 8];
     fn invoke(self, program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult;
+}
+
+pub trait SolanaInstruction: Instruction {
+    fn as_instruction(
+        &self,
+        program_id: Pubkey,
+        accounts: Vec<AccountMeta>,
+    ) -> solana_instruction::Instruction;
 }
 
 // Helper trait to do conversions
@@ -24,11 +32,23 @@ pub trait InstructionExt: Sized {
     fn from_data(data: &[u8]) -> Result<Option<Self>, ProgramError>;
     fn try_invoke(id: &Address, accounts: &mut [AccountView], data: &[u8])
         -> Option<ProgramResult>;
+}
+
+impl<T> SolanaInstruction for T
+where
+    T: Instruction + Pod,
+{
     fn as_instruction(
         &self,
         program_id: Pubkey,
         accounts: Vec<AccountMeta>,
-    ) -> solana_instruction::Instruction;
+    ) -> solana_instruction::Instruction {
+        let mut data = Vec::with_capacity(8 + std::mem::size_of::<Self>());
+        data.extend_from_slice(&self.discriminator());
+        data.extend_from_slice(bytemuck::bytes_of(self));
+
+        solana_instruction::Instruction { program_id, accounts, data }
+    }
 }
 
 impl<T> InstructionExt for T
@@ -37,11 +57,12 @@ where
 {
     fn from_data(data: &[u8]) -> Result<Option<Self>, ProgramError> {
         let (disc, data) = data.split_at_checked(8).ok_or(ProgramError::InvalidInstructionData)?;
-        if disc != Self::DISCRIMINATOR {
+        if disc != T::zeroed().discriminator() {
             return Ok(None);
         }
         let t =
             bytemuck::try_from_bytes(&data).map_err(|_| ProgramError::InvalidInstructionData)?;
+
         Ok(Some(*t))
     }
 
@@ -55,17 +76,6 @@ where
             Ok(None) => None,
             Err(e) => Some(Err(e)),
         }
-    }
-
-    fn as_instruction(
-        &self,
-        program_id: Pubkey,
-        accounts: Vec<AccountMeta>,
-    ) -> solana_instruction::Instruction {
-        let mut data = Vec::with_capacity(8 + std::mem::size_of::<Self>());
-        data.extend_from_slice(&Self::DISCRIMINATOR);
-        data.extend_from_slice(bytemuck::bytes_of(self));
-        solana_instruction::Instruction { program_id, accounts, data }
     }
 }
 
