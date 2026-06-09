@@ -34,21 +34,17 @@ fn is_valid_tip_payment_pda(account: &Address) -> bool {
 
 entrypoint!(process_instruction);
 
+#[repr(u32)]
 pub enum EscrowError {
-    AlreadyClosing,
-    InvalidVaultOwner,
-    PrematureClosure,
-    NotClosing,
+    AlreadyClosing = 1,
+    InvalidVaultOwner = 2,
+    PrematureClosure = 6007,
+    NotClosing = 6008,
 }
 
-impl Into<u32> for EscrowError {
-    fn into(self) -> u32 {
-        match self {
-            EscrowError::AlreadyClosing => 1,
-            EscrowError::InvalidVaultOwner => 2,
-            EscrowError::NotClosing => 6007,
-            EscrowError::PrematureClosure => 6008,
-        }
+impl From<EscrowError> for ProgramError {
+    fn from(value: EscrowError) -> Self {
+        Self::Custom(value as u32)
     }
 }
 
