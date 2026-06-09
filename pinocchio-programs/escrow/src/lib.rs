@@ -3,12 +3,18 @@
 use bytemuck::{Pod, Zeroable};
 use geppetto::prelude::*;
 use pinocchio::{
-    cpi::Signer, entrypoint, error::ProgramError, instruction::seeds, AccountView, ProgramResult,
+    cpi::Signer,
+    entrypoint,
+    error::ProgramError,
+    instruction::seeds,
+    sysvars::{clock::Clock, Sysvar},
+    AccountView, ProgramResult,
 };
 use pinocchio_system::instructions::{CreateAccount, Transfer};
 use raiku_programs_meta::escrow_contract;
 use raiku_types::currency::{lamports, Lamports};
 use solana_address::Address;
+use solana_program_log::log;
 
 /// The number of lamports in a single SOL.
 /// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
@@ -18,12 +24,29 @@ pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
 /// Currently the minimum is 1/100 of a SOL.
 pub const MIN_DEPOSIT: Lamports = lamports(LAMPORTS_PER_SOL / 100);
 
+/// Use to mark None without extra byte budget
+pub const NOT_CLOSING: u64 = u64::MAX;
+
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account: &Address) -> bool {
     raiku_programs_meta::TIP_ACCOUNTS.iter().any(|pda| pda.0.as_array() == account.as_array())
 }
 
 entrypoint!(process_instruction);
+
+enum EscrowError {
+    AlreadyClosing,
+    InvalidVaultOwner,
+}
+
+impl Into<u32> for EscrowError {
+    fn into(self) -> u32 {
+        match self {
+            EscrowError::AlreadyClosing => 1,
+            EscrowError::InvalidVaultOwner => 2,
+        }
+    }
+}
 
 #[repr(C)]
 #[derive(Zeroable, Pod, Clone, Copy)]
@@ -40,7 +63,9 @@ pub struct Deposit {
 }
 
 impl Instruction for Deposit {
-    const DISCRIMINATOR: [u8; 8] = escrow_contract::instructions::deposit::DISCRIMINATOR;
+    fn discriminator(&self) -> [u8; 8] {
+        escrow_contract::instructions::deposit::DISCRIMINATOR
+    }
 
     fn invoke(self: Self, id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
         let [user, vault, ..] = accounts else {
@@ -66,7 +91,7 @@ impl Instruction for Deposit {
             }
             .invoke_signed(&signers)?;
 
-            *vault.data_mut()? = VaultData { owner: *user.address(), closing_epoch: 0 };
+            *vault.data_mut()? = VaultData { owner: *user.address(), closing_epoch: NOT_CLOSING };
             Ok(())
         } else {
             Transfer { to: vault, from: user, lamports: self.amount.lamports() }.invoke()?;
@@ -84,9 +109,12 @@ pub struct SettlePayment {
 }
 
 impl Instruction for SettlePayment {
-    const DISCRIMINATOR: [u8; 8] = escrow_contract::instructions::settle_payment::DISCRIMINATOR;
+    fn discriminator(&self) -> [u8; 8] {
+        escrow_contract::instructions::settle_payment::DISCRIMINATOR
+    }
 
     fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+        log!("a");
         let [user, vault, tip_account, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
@@ -106,6 +134,42 @@ impl Instruction for SettlePayment {
         tip_account.set_lamports(tip_account.lamports() + self.amount.lamports());
 
         // log!("Settled {} lamports from user to tip account", self.amount_lamports);
+        Ok(())
+    }
+}
+
+#[repr(C)]
+#[derive(Zeroable, Pod, Clone, Copy)]
+pub struct InitiateClosure;
+
+impl Instruction for InitiateClosure {
+    fn discriminator(&self) -> [u8; 8] {
+        escrow_contract::instructions::initiate_closure::DISCRIMINATOR
+    }
+
+    fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+        log!("a");
+
+        let [user, vault, ..] = accounts else {
+            return Err(ProgramError::NotEnoughAccountKeys);
+        };
+
+        let mut vault_data = vault.data_mut::<VaultData>()?;
+
+        if vault_data.owner != *user.address() {
+            return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner.into()));
+        }
+
+        if vault_data.closing_epoch != NOT_CLOSING {
+            return Err(ProgramError::Custom(EscrowError::AlreadyClosing.into()));
+        }
+
+        log!("{}", vault_data.owner.as_array());
+
+        let clock = Clock::get()?;
+
+        vault_data.closing_epoch = clock.epoch;
+
         Ok(())
     }
 }
