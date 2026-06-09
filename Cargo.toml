@@ -22,6 +22,7 @@ solana-account-view = "2.0.0"
 
 solana-address = { version = "2", features = ["bytemuck"] }
 solana-clock = "3"
+solana-epoch-schedule = { version = "3.0.0" }
 solana-instruction = "3"
 
 solana-keccak-hasher = { version = "3.0.0" }
@@ -32,6 +33,7 @@ solana-pubkey = { version = "3.0.0", features = ["curve25519"] }
 solana-sdk-ids = { version = "3.0.0", default-features = false }
 solana-signer = { version = "3.0.0" }
 solana-system-program = "3.0.0"
+solana-sysvar = { version = "3.0.0" }
 solana-transaction = { version = "3" }
 
 [profile.release]

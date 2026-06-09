@@ -16,14 +16,13 @@ raiku-programs-meta = { workspace = true }
 raiku-types = { workspace = true }
 solana-address = { workspace = true }
 solana-signer = { workspace = true }
-solana-program-log = { workspace = true }
+solana-sysvar = { workspace = true }
 
 [dev-dependencies]
 geppetto = { workspace = true, features = ["testing"] }
 solana-keypair = { workspace = true }
 solana-system-program = { workspace = true }
 solana-transaction = { workspace = true }
-solana-clock = { workspace = true, features = ["serde"] }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

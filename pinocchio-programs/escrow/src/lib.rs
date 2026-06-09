@@ -3,18 +3,13 @@
 use bytemuck::{Pod, Zeroable};
 use geppetto::prelude::*;
 use pinocchio::{
-    cpi::Signer,
-    entrypoint,
-    error::ProgramError,
-    instruction::seeds,
-    sysvars::{clock::Clock, Sysvar},
-    AccountView, ProgramResult,
+    cpi::Signer, entrypoint, error::ProgramError, instruction::seeds, AccountView, ProgramResult,
 };
 use pinocchio_system::instructions::{CreateAccount, Transfer};
 use raiku_programs_meta::escrow_contract;
 use raiku_types::currency::{lamports, Lamports};
 use solana_address::Address;
-use solana_program_log::log;
+use solana_sysvar::{clock::Clock, epoch_schedule::EpochSchedule, Sysvar};
 
 /// The number of lamports in a single SOL.
 /// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
@@ -27,6 +22,11 @@ pub const MIN_DEPOSIT: Lamports = lamports(LAMPORTS_PER_SOL / 100);
 /// Use to mark None without extra byte budget
 pub const NOT_CLOSING: u64 = u64::MAX;
 
+/// Number of slots into the next epoch that must have elapsed before a closure
+/// can be finalized. This gives time for any settlements that were submitted near
+/// the epoch boundary to land on-chain before funds are released.
+pub const CLOSURE_SETTLEMENT_SLOTS: u64 = 256;
+
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account: &Address) -> bool {
     raiku_programs_meta::TIP_ACCOUNTS.iter().any(|pda| pda.0.as_array() == account.as_array())
@@ -34,9 +34,11 @@ fn is_valid_tip_payment_pda(account: &Address) -> bool {
 
 entrypoint!(process_instruction);
 
-enum EscrowError {
+pub enum EscrowError {
     AlreadyClosing,
     InvalidVaultOwner,
+    PrematureClosure,
+    NotClosing,
 }
 
 impl Into<u32> for EscrowError {
@@ -44,15 +46,17 @@ impl Into<u32> for EscrowError {
         match self {
             EscrowError::AlreadyClosing => 1,
             EscrowError::InvalidVaultOwner => 2,
+            EscrowError::NotClosing => 6007,
+            EscrowError::PrematureClosure => 6008,
         }
     }
 }
 
 #[repr(C)]
 #[derive(Zeroable, Pod, Clone, Copy)]
-struct VaultData {
-    owner: Address,
-    closing_epoch: u64,
+pub struct VaultData {
+    pub owner: Address,
+    pub closing_epoch: u64,
 }
 
 #[repr(C)]
@@ -114,7 +118,6 @@ impl Instruction for SettlePayment {
     }
 
     fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
-        log!("a");
         let [user, vault, tip_account, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
@@ -148,8 +151,6 @@ impl Instruction for InitiateClosure {
     }
 
     fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
-        log!("a");
-
         let [user, vault, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
@@ -164,11 +165,58 @@ impl Instruction for InitiateClosure {
             return Err(ProgramError::Custom(EscrowError::AlreadyClosing.into()));
         }
 
-        log!("{}", vault_data.owner.as_array());
-
         let clock = Clock::get()?;
 
         vault_data.closing_epoch = clock.epoch;
+
+        Ok(())
+    }
+}
+
+#[repr(C)]
+#[derive(Zeroable, Pod, Clone, Copy)]
+pub struct FinalizeClosure;
+
+impl Instruction for FinalizeClosure {
+    fn discriminator(&self) -> [u8; 8] {
+        escrow_contract::instructions::finalize_closure::DISCRIMINATOR
+    }
+
+    fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+        let [user, vault, ..] = accounts else {
+            return Err(ProgramError::NotEnoughAccountKeys);
+        };
+
+        {
+            let vault_data = vault.data::<VaultData>()?;
+            if vault_data.owner != *user.address() {
+                return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner.into()));
+            }
+
+            let clock = Clock::get()?;
+            let epoch_schedule = EpochSchedule::get()?;
+
+            if vault_data.closing_epoch >= clock.epoch {
+                if vault_data.closing_epoch == NOT_CLOSING {
+                    return Err(ProgramError::Custom(EscrowError::NotClosing.into()));
+                } else {
+                    return Err(ProgramError::Custom(EscrowError::PrematureClosure.into()));
+                }
+            } else if vault_data.closing_epoch + 1 == clock.epoch {
+                // very next epoch, careful!
+                let epoch_start_slot = epoch_schedule.get_first_slot_in_epoch(clock.epoch);
+                let slots_into_epoch = clock.slot.saturating_sub(epoch_start_slot);
+                if slots_into_epoch > CLOSURE_SETTLEMENT_SLOTS {
+                    return Err(ProgramError::Custom(EscrowError::PrematureClosure.into()));
+                }
+            }
+        }
+
+        let user_balance = user.lamports();
+        let vault_balance = vault.lamports();
+
+        vault.set_lamports(0);
+        user.set_lamports(user_balance + vault_balance);
 
         Ok(())
     }
@@ -181,5 +229,7 @@ pub fn process_instruction(
 ) -> ProgramResult {
     None.or_else(|| Deposit::try_invoke(id, accounts, data))
         .or_else(|| SettlePayment::try_invoke(id, accounts, data))
+        .or_else(|| InitiateClosure::try_invoke(id, accounts, data))
+        .or_else(|| FinalizeClosure::try_invoke(id, accounts, data))
         .unwrap_or(Err(ProgramError::InvalidInstructionData))
 }

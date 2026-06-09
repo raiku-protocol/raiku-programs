@@ -46,7 +46,6 @@ where
         let mut data = Vec::with_capacity(8 + std::mem::size_of::<Self>());
         data.extend_from_slice(&self.discriminator());
         data.extend_from_slice(bytemuck::bytes_of(self));
-
         solana_instruction::Instruction { program_id, accounts, data }
     }
 }
