@@ -12,7 +12,7 @@ escrow = { path = "pinocchio-programs/escrow" }
 
 geppetto = { path = "geppetto" }
 litesvm = { version = "0.12.0" }
-pinocchio = { version = "0.11", default-features = false, features = ["alloc"] }
+pinocchio = { version = "0.11", default-features = false }
 pinocchio-system = "0.6.1"
 raiku-programs-meta = { path = "meta" }
 raiku-types = { git = "ssh://git@github.com/raiku-protocol/raiku-sdk.git", rev = "e78e9d36c7178674e20bcca8b1c6b775d746469d" }
