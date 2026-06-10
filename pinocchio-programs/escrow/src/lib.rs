@@ -3,7 +3,8 @@
 use bytemuck::{Pod, Zeroable};
 use geppetto::prelude::*;
 use pinocchio::{
-    cpi::Signer, entrypoint, error::ProgramError, instruction::seeds, AccountView, ProgramResult,
+    cpi::Signer, error::ProgramError, instruction::seeds, program_entrypoint, AccountView,
+    ProgramResult,
 };
 use pinocchio_system::instructions::{CreateAccount, Transfer};
 use raiku_programs_meta::escrow_contract;
@@ -32,7 +33,7 @@ fn is_valid_tip_payment_pda(account: &Address) -> bool {
     raiku_programs_meta::TIP_ACCOUNTS.iter().any(|pda| pda.0.as_array() == account.as_array())
 }
 
-entrypoint!(process_instruction);
+program_entrypoint!(process_instruction);
 
 pub enum EscrowError {
     AlreadyClosing,
@@ -99,6 +100,8 @@ impl Instruction for Deposit {
             Ok(())
         } else {
             Transfer { to: vault, from: user, lamports: self.amount.lamports() }.invoke()?;
+            // cancel account closure
+            vault.data_mut::<VaultData>()?.closing_epoch = NOT_CLOSING;
             Ok(())
         }
     }

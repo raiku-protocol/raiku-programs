@@ -272,6 +272,67 @@ impl TestCase for TestFinalizeClosure {
     }
 }
 
+pub struct TestCancelClosure;
+impl TestCase for TestCancelClosure {
+    const LABEL: &str = "cancel closure";
+
+    fn run(context: &mut Context) {
+        let alice = context.initialized_account();
+
+        // fund vault
+        let amount = lamports(100_000_000);
+        let vault = setup_vault(context, &alice, amount);
+
+        // Finalize without initiating
+        assert_eq!(
+            context.transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::FinalizeClosure],
+                &[vault],
+                &[],
+            ),
+            Err(TransactionError::InstructionError(
+                0,
+                InstructionError::Custom(escrow::EscrowError::NotClosing.into())
+            ))
+        );
+
+        // Initiate closure
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::InitiateClosure],
+                &[vault],
+                &[],
+            )
+            .unwrap();
+
+        // re-deposit
+        let _ = setup_vault(context, &alice, amount);
+
+        context.advance_epoch();
+        context.advance_slots(escrow::CLOSURE_SETTLEMENT_SLOTS);
+
+        // Should be able to close, but deposit canceled it
+
+        assert_eq!(
+            context.transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::FinalizeClosure],
+                &[vault],
+                &[],
+            ),
+            Err(TransactionError::InstructionError(
+                0,
+                InstructionError::Custom(escrow::EscrowError::NotClosing.into())
+            ))
+        );
+    }
+}
+
 struct TestFinalizeClosureLater;
 impl TestCase for TestFinalizeClosureLater {
     const LABEL: &str = "finalize closure later";
@@ -338,6 +399,11 @@ mod tests {
     #[test]
     fn finalize_closure() {
         test_versions::<TestFinalizeClosure>();
+    }
+
+    #[test]
+    fn cancel_closure() {
+        test_versions::<TestCancelClosure>();
     }
 
     // anchor version fails this test
