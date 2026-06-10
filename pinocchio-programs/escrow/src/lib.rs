@@ -90,7 +90,7 @@ impl Instruction for Deposit {
             *vault.data_mut()? = VaultData { owner: *user.address(), closing_epoch: NOT_CLOSING };
             Ok(())
         } else {
-            Transfer { to: vault, from: user, lamports: self.amount.lamports() }.invoke()?;
+            Transfer { from: user, to: vault, lamports: self.amount.lamports() }.invoke()?;
             // cancel account closure
             vault.data_mut::<VaultData>()?.closing_epoch = NOT_CLOSING;
             Ok(())
@@ -188,7 +188,6 @@ impl Instruction for FinalizeClosure {
             }
 
             let clock = Clock::get()?;
-            let epoch_schedule = EpochSchedule::get()?;
 
             if vault_data.closing_epoch >= clock.epoch {
                 if vault_data.closing_epoch == NOT_CLOSING {
@@ -197,7 +196,8 @@ impl Instruction for FinalizeClosure {
                     return Err(ProgramError::Custom(EscrowError::PrematureClosure as u32));
                 }
             } else if vault_data.closing_epoch + 1 == clock.epoch {
-                // very next epoch, careful!
+                // Very next epoch, disallow closing before SETTLEMENT_SLOTS has passed
+                let epoch_schedule = EpochSchedule::get()?;
                 let epoch_start_slot = epoch_schedule.get_first_slot_in_epoch(clock.epoch);
                 let slots_into_epoch = clock.slot.saturating_sub(epoch_start_slot);
                 if slots_into_epoch > CLOSURE_SETTLEMENT_SLOTS {
