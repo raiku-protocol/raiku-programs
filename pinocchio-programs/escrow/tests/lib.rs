@@ -119,15 +119,20 @@ impl TestCase for TestSettlePayment {
 
         let tip_account_trust_me_bro = context.empty_account().pubkey();
 
-        let illegal = context.transact(
-            meta::escrow_contract::PROGRAM_ID,
-            &alice,
-            &[&escrow::SettlePayment { amount, slot: 0, nonce: 0 }],
-            &[vault, tip_account_trust_me_bro],
-            &[],
+        assert_eq!(
+            context.transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::SettlePayment { amount, slot: 0, nonce: 0 }],
+                &[vault, tip_account_trust_me_bro],
+                &[],
+            ),
+            Err(TransactionError::InstructionError(
+                0,
+                InstructionError::Custom(escrow::EscrowError::InvalidTipAccount as u32)
+            ))
         );
 
-        assert!(illegal.is_err());
         assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
     }
 }
@@ -199,7 +204,7 @@ impl TestCase for TestFinalizeClosure {
             ),
             Err(TransactionError::InstructionError(
                 0,
-                InstructionError::Custom(escrow::EscrowError::NotClosing.into())
+                InstructionError::Custom(escrow::EscrowError::NotClosing as u32)
             ))
         );
 
@@ -225,7 +230,7 @@ impl TestCase for TestFinalizeClosure {
             ),
             Err(TransactionError::InstructionError(
                 0,
-                InstructionError::Custom(escrow::EscrowError::PrematureClosure.into())
+                InstructionError::Custom(escrow::EscrowError::PrematureClosure as u32)
             ))
         );
 
@@ -240,7 +245,7 @@ impl TestCase for TestFinalizeClosure {
             ),
             Err(TransactionError::InstructionError(
                 0,
-                InstructionError::Custom(escrow::EscrowError::PrematureClosure.into())
+                InstructionError::Custom(escrow::EscrowError::PrematureClosure as u32)
             ))
         );
 
@@ -294,7 +299,7 @@ impl TestCase for TestCancelClosure {
             ),
             Err(TransactionError::InstructionError(
                 0,
-                InstructionError::Custom(escrow::EscrowError::NotClosing.into())
+                InstructionError::Custom(escrow::EscrowError::NotClosing as u32)
             ))
         );
 
@@ -327,7 +332,7 @@ impl TestCase for TestCancelClosure {
             ),
             Err(TransactionError::InstructionError(
                 0,
-                InstructionError::Custom(escrow::EscrowError::NotClosing.into())
+                InstructionError::Custom(escrow::EscrowError::NotClosing as u32)
             ))
         );
     }

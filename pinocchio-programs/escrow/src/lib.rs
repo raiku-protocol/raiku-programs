@@ -35,22 +35,13 @@ fn is_valid_tip_payment_pda(account: &Address) -> bool {
 
 program_entrypoint!(process_instruction);
 
+#[repr(u32)]
 pub enum EscrowError {
-    AlreadyClosing,
-    InvalidVaultOwner,
-    PrematureClosure,
-    NotClosing,
-}
-
-impl Into<u32> for EscrowError {
-    fn into(self) -> u32 {
-        match self {
-            EscrowError::AlreadyClosing => 1,
-            EscrowError::InvalidVaultOwner => 2,
-            EscrowError::NotClosing => 6007,
-            EscrowError::PrematureClosure => 6008,
-        }
-    }
+    InvalidTipAccount = 6002,
+    InvalidVaultOwner = 6004,
+    AlreadyClosing = 6006,
+    NotClosing = 6007,
+    PrematureClosure = 6008,
 }
 
 #[repr(C)]
@@ -125,10 +116,10 @@ impl Instruction for SettlePayment {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
         if !is_valid_tip_payment_pda(tip_account.address()) {
-            return Err(ProgramError::InvalidAccountOwner);
+            return Err(ProgramError::Custom(EscrowError::InvalidTipAccount as u32));
         }
         if vault.data::<VaultData>()?.owner != *user.address() {
-            return Err(ProgramError::InvalidAccountOwner);
+            return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
         }
 
         vault.set_lamports(
@@ -161,11 +152,11 @@ impl Instruction for InitiateClosure {
         let mut vault_data = vault.data_mut::<VaultData>()?;
 
         if vault_data.owner != *user.address() {
-            return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner.into()));
+            return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
         }
 
         if vault_data.closing_epoch != NOT_CLOSING {
-            return Err(ProgramError::Custom(EscrowError::AlreadyClosing.into()));
+            return Err(ProgramError::Custom(EscrowError::AlreadyClosing as u32));
         }
 
         let clock = Clock::get()?;
@@ -193,7 +184,7 @@ impl Instruction for FinalizeClosure {
         {
             let vault_data = vault.data::<VaultData>()?;
             if vault_data.owner != *user.address() {
-                return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner.into()));
+                return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
             }
 
             let clock = Clock::get()?;
@@ -201,16 +192,16 @@ impl Instruction for FinalizeClosure {
 
             if vault_data.closing_epoch >= clock.epoch {
                 if vault_data.closing_epoch == NOT_CLOSING {
-                    return Err(ProgramError::Custom(EscrowError::NotClosing.into()));
+                    return Err(ProgramError::Custom(EscrowError::NotClosing as u32));
                 } else {
-                    return Err(ProgramError::Custom(EscrowError::PrematureClosure.into()));
+                    return Err(ProgramError::Custom(EscrowError::PrematureClosure as u32));
                 }
             } else if vault_data.closing_epoch + 1 == clock.epoch {
                 // very next epoch, careful!
                 let epoch_start_slot = epoch_schedule.get_first_slot_in_epoch(clock.epoch);
                 let slots_into_epoch = clock.slot.saturating_sub(epoch_start_slot);
                 if slots_into_epoch > CLOSURE_SETTLEMENT_SLOTS {
-                    return Err(ProgramError::Custom(EscrowError::PrematureClosure.into()));
+                    return Err(ProgramError::Custom(EscrowError::PrematureClosure as u32));
                 }
             }
         }
