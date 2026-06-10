@@ -30,7 +30,7 @@ pub const CLOSURE_SETTLEMENT_SLOTS: u64 = 256;
 
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account: &Address) -> bool {
-    raiku_programs_meta::TIP_ACCOUNTS.iter().any(|pda| pda.0.as_array() == account.as_array())
+    raiku_programs_meta::TIP_ACCOUNTS.iter().any(|pda| solana_address::address_eq(&pda.0, account))
 }
 
 program_entrypoint!(process_instruction);
