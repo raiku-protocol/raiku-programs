@@ -96,9 +96,15 @@ impl Instruction for Deposit {
             *vault.data_mut()? = VaultData { owner: *user.address(), closing_epoch: NOT_CLOSING };
             Ok(())
         } else {
+            if !address_eq(&vault.data::<VaultData>()?.owner, user.address()) {
+                return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
+            }
+
             Transfer { from: user, to: vault, lamports: self.amount.lamports() }.invoke()?;
+
             // cancel account closure
             vault.data_mut::<VaultData>()?.closing_epoch = NOT_CLOSING;
+
             Ok(())
         }
     }
