@@ -124,7 +124,7 @@ impl Instruction for SettlePayment {
         if !is_valid_tip_payment_pda(tip_account.address()) {
             return Err(ProgramError::Custom(EscrowError::InvalidTipAccount as u32));
         }
-        if vault.data::<VaultData>()?.owner != *user.address() {
+        if !address_eq(&vault.data::<VaultData>()?.owner, user.address()) {
             return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
         }
 
@@ -166,7 +166,7 @@ impl Instruction for InitiateClosure {
 
         let mut vault_data = vault.data_mut::<VaultData>()?;
 
-        if vault_data.owner != *user.address() {
+        if !address_eq(&vault_data.owner, user.address()) {
             return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
         }
 
@@ -198,7 +198,7 @@ impl Instruction for FinalizeClosure {
 
         {
             let vault_data = vault.data::<VaultData>()?;
-            if vault_data.owner != *user.address() {
+            if !address_eq(&vault_data.owner, user.address()) {
                 return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
             }
 
