@@ -15,6 +15,7 @@ pinocchio-system = { workspace = true }
 raiku-programs-meta = { workspace = true }
 raiku-types = { workspace = true }
 solana-address = { workspace = true }
+solana-program-log = { workspace = true }
 solana-signer = { workspace = true }
 solana-sysvar = { workspace = true }
 

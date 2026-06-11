@@ -3,14 +3,16 @@
 use bytemuck::{Pod, Zeroable};
 use geppetto::prelude::*;
 use pinocchio::{
-    cpi::Signer, error::ProgramError, instruction::seeds, program_entrypoint, AccountView,
-    ProgramResult,
+    cpi::Signer, default_panic_handler, error::ProgramError, instruction::seeds, no_allocator,
+    program_entrypoint, AccountView, ProgramResult,
 };
 use pinocchio_system::instructions::{CreateAccount, Transfer};
 use raiku_programs_meta::escrow_contract;
 use raiku_types::currency::{lamports, Lamports};
 use solana_address::Address;
-use solana_sysvar::{clock::Clock, epoch_schedule::EpochSchedule, Sysvar};
+#[allow(unused)]
+use solana_program_log::log;
+use solana_sysvar::{clock::Clock, epoch_schedule::EpochSchedule, rent::Rent, Sysvar};
 
 /// The number of lamports in a single SOL.
 /// This constant exists in `spl-tokens` but not in anchor_lang, so just define it.
@@ -28,12 +30,14 @@ pub const NOT_CLOSING: u64 = u64::MAX;
 /// the epoch boundary to land on-chain before funds are released.
 pub const CLOSURE_SETTLEMENT_SLOTS: u64 = 256;
 
+program_entrypoint!(process_instruction);
+no_allocator!();
+default_panic_handler!();
+
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account: &Address) -> bool {
     raiku_programs_meta::TIP_ACCOUNTS.iter().any(|pda| solana_address::address_eq(&pda.0, account))
 }
-
-program_entrypoint!(process_instruction);
 
 #[repr(u32)]
 pub enum EscrowError {
@@ -42,6 +46,7 @@ pub enum EscrowError {
     AlreadyClosing = 6006,
     NotClosing = 6007,
     PrematureClosure = 6008,
+    InsufficientVaultBalanceForRent = 6013,
 }
 
 #[repr(C)]
@@ -71,7 +76,9 @@ impl Instruction for Deposit {
         if self.amount < MIN_DEPOSIT {
             // log!("ERROR: Escrow deposit amount must be at least {}", MIN_DEPOSIT);
             return Err(ProgramError::InsufficientFunds);
-        } else if vault.data_len() == 0 {
+        }
+
+        if vault.data_len() == 0 {
             let bump = &[self.bump as u8];
             let seeds = seeds!(b"user-vault", user.address().as_ref(), bump);
             let signers = [Signer::from(&seeds)];
@@ -122,15 +129,24 @@ impl Instruction for SettlePayment {
             return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
         }
 
-        vault.set_lamports(
-            vault
-                .lamports()
-                .checked_sub(self.amount.lamports())
-                .ok_or(ProgramError::InsufficientFunds)?,
-        );
+        let new_vault_balance = vault
+            .lamports()
+            .checked_sub(self.amount.lamports())
+            .ok_or(ProgramError::InsufficientFunds)?;
+
+        // The account balance must be either zero or at least minimum balance for rent
+        if new_vault_balance > 0 {
+            let min = Rent::get()?.minimum_balance(core::mem::size_of::<VaultData>());
+            if new_vault_balance < min {
+                return Err(ProgramError::Custom(
+                    EscrowError::InsufficientVaultBalanceForRent as u32,
+                ));
+            }
+        }
+
+        vault.set_lamports(new_vault_balance);
         tip_account.set_lamports(tip_account.lamports() + self.amount.lamports());
 
-        // log!("Settled {} lamports from user to tip account", self.amount_lamports);
         Ok(())
     }
 }
@@ -198,8 +214,7 @@ impl Instruction for FinalizeClosure {
             } else if vault_data.closing_epoch + 1 == clock.epoch {
                 // Very next epoch, disallow closing before SETTLEMENT_SLOTS has passed
                 let epoch_schedule = EpochSchedule::get()?;
-                let epoch_start_slot = epoch_schedule.get_first_slot_in_epoch(clock.epoch);
-                let slots_into_epoch = clock.slot.saturating_sub(epoch_start_slot);
+                let (_, slots_into_epoch) = epoch_schedule.get_epoch_and_slot_index(clock.slot);
                 if slots_into_epoch > CLOSURE_SETTLEMENT_SLOTS {
                     return Err(ProgramError::Custom(EscrowError::PrematureClosure as u32));
                 }
@@ -209,8 +224,8 @@ impl Instruction for FinalizeClosure {
         let user_balance = user.lamports();
         let vault_balance = vault.lamports();
 
-        vault.set_lamports(0);
         user.set_lamports(user_balance + vault_balance);
+        vault.close()?;
 
         Ok(())
     }
