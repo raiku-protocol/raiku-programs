@@ -9,7 +9,7 @@ use pinocchio::{
 use pinocchio_system::instructions::{CreateAccount, Transfer};
 use raiku_programs_meta::escrow_contract;
 use raiku_types::currency::{lamports, Lamports};
-use solana_address::Address;
+use solana_address::{address_eq, Address};
 #[allow(unused)]
 use solana_program_log::log;
 use solana_sysvar::{clock::Clock, epoch_schedule::EpochSchedule, rent::Rent, Sysvar};
@@ -36,7 +36,7 @@ default_panic_handler!();
 
 /// Verifies that the given pubkey is one of the 8 valid tip-payment PDAs
 fn is_valid_tip_payment_pda(account: &Address) -> bool {
-    raiku_programs_meta::TIP_ACCOUNTS.iter().any(|pda| solana_address::address_eq(&pda.0, account))
+    raiku_programs_meta::TIP_ACCOUNTS.iter().any(|pda| address_eq(&pda.0, account))
 }
 
 #[repr(u32)]
@@ -74,7 +74,6 @@ impl Instruction for Deposit {
         };
 
         if self.amount < MIN_DEPOSIT {
-            // log!("ERROR: Escrow deposit amount must be at least {}", MIN_DEPOSIT);
             return Err(ProgramError::InsufficientFunds);
         }
 
