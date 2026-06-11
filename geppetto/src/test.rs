@@ -19,7 +19,7 @@ pub fn test_versions<C: TestCase>() {
     pinocchio.report();
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Version {
     Anchor,
     Pinocchio,

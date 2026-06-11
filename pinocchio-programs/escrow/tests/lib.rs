@@ -1,30 +1,18 @@
 #![cfg(test)]
 use geppetto::test::{Context, TestCase, Version};
 pub use raiku_programs_meta as meta;
-use raiku_types::currency::{lamports, Lamports};
+use raiku_types::currency::lamports;
 use solana_address::Address;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 use solana_system_program;
 use solana_transaction::{InstructionError, TransactionError};
 
-fn setup_vault(context: &mut Context, account: &Keypair, amount: Lamports) -> Address {
-    let (vault, vault_bump) = Address::find_program_address(
+fn vault_for(account: &Keypair) -> (Address, u8) {
+    Address::find_program_address(
         &[b"user-vault", account.pubkey().as_ref()],
         &meta::escrow_contract::PROGRAM_ID,
-    );
-
-    context
-        .transact(
-            meta::escrow_contract::PROGRAM_ID,
-            account,
-            &[&escrow::Deposit { amount, bump: vault_bump as u64 }],
-            &[vault],
-            &[solana_system_program::id()],
-        )
-        .unwrap();
-
-    vault
+    )
 }
 
 pub struct TestDeposit;
@@ -40,7 +28,17 @@ impl TestCase for TestDeposit {
             assert_eq!(ac.lamports, Context::AIRDROP.lamports());
         }
 
-        let vault = setup_vault(context, &alice, amount);
+        let (vault, bump) = vault_for(&alice);
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
 
         {
             let vault_account = context.svm.get_account(&vault).unwrap();
@@ -60,6 +58,37 @@ impl TestCase for TestDeposit {
     }
 }
 
+pub struct TestDepositUnauthorizedSigner;
+impl TestCase for TestDepositUnauthorizedSigner {
+    const LABEL: &str = "deposit unauthorized signer";
+
+    fn run(context: &mut Context) {
+        let amount = lamports(100_000_000);
+        let alice = context.initialized_account();
+        let bob = context.initialized_account();
+
+        let (vault, bump) = vault_for(&alice);
+
+        assert_eq!(
+            context.transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &bob, // oh no
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            ),
+            Err(TransactionError::InstructionError(
+                0,
+                if context.version == Version::Pinocchio {
+                    InstructionError::PrivilegeEscalation
+                } else {
+                    InstructionError::Custom(2006)
+                }
+            ))
+        )
+    }
+}
+
 pub struct TestTopUp;
 impl TestCase for TestTopUp {
     const LABEL: &str = "top up";
@@ -68,8 +97,27 @@ impl TestCase for TestTopUp {
         let amount = lamports(100_000_000);
         let alice = context.initialized_account();
 
-        let vault = setup_vault(context, &alice, amount);
-        let _ = setup_vault(context, &alice, amount);
+        let (vault, bump) = vault_for(&alice);
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
 
         {
             let vault_account = context.svm.get_account(&vault).unwrap();
@@ -89,6 +137,51 @@ impl TestCase for TestTopUp {
     }
 }
 
+pub struct TestTopUpUnauthorizedSigner;
+impl TestCase for TestTopUpUnauthorizedSigner {
+    const LABEL: &str = "top up unauthorized signer";
+
+    fn run(context: &mut Context) {
+        let amount = lamports(100_000_000);
+        let alice = context.initialized_account();
+        let bob = context.initialized_account();
+
+        let (vault, bump) = vault_for(&alice);
+
+        // first, correct deposit
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
+
+        // unauthorized signer
+
+        assert_eq!(
+            context.transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &bob,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            ),
+            Err(TransactionError::InstructionError(
+                0,
+                InstructionError::Custom(if context.version == Version::Pinocchio {
+                    escrow::EscrowError::InvalidVaultOwner as u32
+                } else {
+                    2006 // Anchor-specific error code
+                })
+            ))
+        )
+    }
+}
+
 pub struct TestSettlePayment;
 impl TestCase for TestSettlePayment {
     const LABEL: &str = "settle payment";
@@ -99,7 +192,17 @@ impl TestCase for TestSettlePayment {
 
         let alice = context.initialized_account();
 
-        let vault = setup_vault(context, &alice, amount);
+        let (vault, bump) = vault_for(&alice);
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
 
         for (tip, _) in meta::TIP_ACCOUNTS {
             context
@@ -137,6 +240,54 @@ impl TestCase for TestSettlePayment {
     }
 }
 
+pub struct TestSettleUnauthorized;
+impl TestCase for TestSettleUnauthorized {
+    const LABEL: &str = "settle payment from unauthorized vault";
+
+    fn run(context: &mut Context) {
+        let amount = lamports(100_000_000);
+        let settle = lamports(10_000_000);
+
+        let alice = context.initialized_account();
+        let bob = context.initialized_account();
+
+        let (vault, bump) = vault_for(&alice);
+
+        // alice deposits
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
+
+        let tip = meta::TIP_ACCOUNTS[0].0;
+
+        // bob tries to settle from alices account, how rude!
+        assert_eq!(
+            context.transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &bob, // oh no
+                &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0 }],
+                &[vault, tip],
+                &[],
+            ),
+            Err(TransactionError::InstructionError(
+                0,
+                InstructionError::Custom(if context.version == Version::Pinocchio {
+                    escrow::EscrowError::InvalidVaultOwner as u32
+                } else {
+                    2006 // Anchor-specific error code
+                })
+            ))
+        );
+    }
+}
+
 pub struct TestInitiateClosure;
 impl TestCase for TestInitiateClosure {
     const LABEL: &str = "initiate closure";
@@ -146,7 +297,17 @@ impl TestCase for TestInitiateClosure {
 
         let alice = context.initialized_account();
 
-        let vault = setup_vault(context, &alice, amount);
+        let (vault, bump) = vault_for(&alice);
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
 
         let initial_balance = context.svm.get_account(&vault).unwrap().lamports;
         let current_epoch = context.epoch();
@@ -181,6 +342,48 @@ impl TestCase for TestInitiateClosure {
     }
 }
 
+pub struct TestInitiateClosureUnauthorized;
+impl TestCase for TestInitiateClosureUnauthorized {
+    const LABEL: &str = "initiate closure unauthorized";
+
+    fn run(context: &mut Context) {
+        let amount = lamports(100_000_000);
+
+        let alice = context.initialized_account();
+        let bob = context.initialized_account();
+
+        let (vault, bump) = vault_for(&alice);
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
+
+        assert_eq!(
+            context.transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &bob,
+                &[&escrow::InitiateClosure],
+                &[vault],
+                &[],
+            ),
+            Err(TransactionError::InstructionError(
+                0,
+                InstructionError::Custom(if context.version == Version::Pinocchio {
+                    escrow::EscrowError::InvalidVaultOwner as u32
+                } else {
+                    2006 // Anchor-specific error code
+                })
+            ))
+        );
+    }
+}
+
 pub struct TestFinalizeClosure;
 impl TestCase for TestFinalizeClosure {
     const LABEL: &str = "finalize closure";
@@ -191,7 +394,17 @@ impl TestCase for TestFinalizeClosure {
 
         // fund vault
         let amount = lamports(100_000_000);
-        let vault = setup_vault(context, &alice, amount);
+        let (vault, bump) = vault_for(&alice);
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
 
         // Finalize without initiating
         assert_eq!(
@@ -277,6 +490,53 @@ impl TestCase for TestFinalizeClosure {
     }
 }
 
+pub struct TestFinalizeClosureUnauthorized;
+impl TestCase for TestFinalizeClosureUnauthorized {
+    const LABEL: &str = "finalize closure unauthorized";
+
+    fn run(context: &mut Context) {
+        let alice = context.initialized_account();
+        let bob = context.initialized_account();
+
+        // fund vault
+        let amount = lamports(100_000_000);
+        let (vault, bump) = vault_for(&alice);
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
+
+        context.advance_epoch();
+        context.advance_slots(escrow::CLOSURE_SETTLEMENT_SLOTS);
+
+        // wrong signer
+
+        assert_eq!(
+            context.transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &bob, // oh no
+                &[&escrow::FinalizeClosure],
+                &[vault],
+                &[],
+            ),
+            Err(TransactionError::InstructionError(
+                0,
+                InstructionError::Custom(if context.version == Version::Pinocchio {
+                    escrow::EscrowError::InvalidVaultOwner as u32
+                } else {
+                    2006 // Anchor-specific error code
+                })
+            ))
+        );
+    }
+}
+
 pub struct TestCancelClosure;
 impl TestCase for TestCancelClosure {
     const LABEL: &str = "cancel closure";
@@ -286,7 +546,18 @@ impl TestCase for TestCancelClosure {
 
         // fund vault
         let amount = lamports(100_000_000);
-        let vault = setup_vault(context, &alice, amount);
+
+        let (vault, bump) = vault_for(&alice);
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
 
         // Finalize without initiating
         assert_eq!(
@@ -315,7 +586,17 @@ impl TestCase for TestCancelClosure {
             .unwrap();
 
         // re-deposit
-        let _ = setup_vault(context, &alice, amount);
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
+
+        // let vault = setup_vault(context, &alice, amount);
 
         context.advance_epoch();
         context.advance_slots(escrow::CLOSURE_SETTLEMENT_SLOTS);
@@ -346,7 +627,18 @@ impl TestCase for TestFinalizeClosureLater {
         let amount = lamports(100_000_000);
 
         let alice = context.initialized_account();
-        let vault = setup_vault(context, &alice, amount);
+
+        let (vault, bump) = vault_for(&alice);
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
 
         // Initiate closure
         context
@@ -387,8 +679,18 @@ mod tests {
     }
 
     #[test]
+    fn deposit_unauthorized_signer() {
+        test_versions::<TestDepositUnauthorizedSigner>();
+    }
+
+    #[test]
     fn topup() {
         test_versions::<TestTopUp>();
+    }
+
+    #[test]
+    fn topup_unauthorized_signer() {
+        test_versions::<TestTopUpUnauthorizedSigner>();
     }
 
     #[test]
@@ -397,13 +699,28 @@ mod tests {
     }
 
     #[test]
+    fn settle_unauthorized() {
+        test_versions::<TestSettleUnauthorized>();
+    }
+
+    #[test]
     fn initiate_closure() {
         test_versions::<TestInitiateClosure>();
     }
 
     #[test]
+    fn initiate_closure_unauthorized() {
+        test_versions::<TestInitiateClosureUnauthorized>();
+    }
+
+    #[test]
     fn finalize_closure() {
         test_versions::<TestFinalizeClosure>();
+    }
+
+    #[test]
+    fn finalize_closure_unauthorized() {
+        test_versions::<TestFinalizeClosureUnauthorized>();
     }
 
     #[test]
