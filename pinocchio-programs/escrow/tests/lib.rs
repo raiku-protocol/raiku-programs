@@ -89,6 +89,36 @@ impl TestCase for TestDepositUnauthorizedSigner {
     }
 }
 
+pub struct TestDepositPrefundedVault;
+impl TestCase for TestDepositPrefundedVault {
+    const LABEL: &str = "deposit into prefunded vault";
+
+    fn run(context: &mut Context) {
+        let amount = lamports(100_000_000);
+        let alice = context.initialized_account();
+
+        let (vault, bump) = vault_for(&alice);
+
+        // Anyone can transfer lamports to a PDA before it is initialized.
+        // The legitimate first deposit must still succeed; otherwise the
+        // vault can be permanently griefed by airdropping a rent-exempts lamports
+        // to the deterministic vault address.
+        // The worst part is that the user itself can prefund its vault account before calling
+        // deposit
+        context.svm.airdrop(&vault, 890880).unwrap();
+
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::Deposit { amount, bump: bump as u64 }],
+                &[vault],
+                &[solana_system_program::id()],
+            )
+            .unwrap();
+    }
+}
+
 pub struct TestTopUp;
 impl TestCase for TestTopUp {
     const LABEL: &str = "top up";
@@ -681,6 +711,11 @@ mod tests {
     #[test]
     fn deposit_unauthorized_signer() {
         test_versions::<TestDepositUnauthorizedSigner>();
+    }
+
+    #[test]
+    fn deposit_prefunded_vault() {
+        test_versions::<TestDepositPrefundedVault>();
     }
 
     #[test]
