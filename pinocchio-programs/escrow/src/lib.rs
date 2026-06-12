@@ -220,8 +220,10 @@ impl Instruction for FinalizeClosure {
             } else if vault_data.closing_epoch + 1 == clock.epoch {
                 // Very next epoch, disallow closing before SETTLEMENT_SLOTS has passed
                 let epoch_schedule = EpochSchedule::get()?;
-                let (_, slots_into_epoch) = epoch_schedule.get_epoch_and_slot_index(clock.slot);
-                if slots_into_epoch > CLOSURE_SETTLEMENT_SLOTS {
+                let epoch_start_slot = epoch_schedule.get_first_slot_in_epoch(clock.epoch);
+                let slots_into_epoch = clock.slot.saturating_sub(epoch_start_slot);
+
+                if slots_into_epoch < CLOSURE_SETTLEMENT_SLOTS {
                     return Err(ProgramError::Custom(EscrowError::PrematureClosure as u32));
                 }
             }

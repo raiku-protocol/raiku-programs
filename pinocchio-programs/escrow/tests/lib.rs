@@ -499,7 +499,24 @@ impl TestCase for TestFinalizeClosure {
         );
 
         context.advance_epoch();
-        context.advance_slots(escrow::CLOSURE_SETTLEMENT_SLOTS);
+        context.advance_slots(escrow::CLOSURE_SETTLEMENT_SLOTS - 1);
+
+        // almost there!
+        assert_eq!(
+            context.transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &alice,
+                &[&escrow::FinalizeClosure],
+                &[vault],
+                &[],
+            ),
+            Err(TransactionError::InstructionError(
+                0,
+                InstructionError::Custom(escrow::EscrowError::PrematureClosure as u32)
+            ))
+        );
+
+        context.advance_slots(1);
 
         // All good!
 
@@ -631,8 +648,6 @@ impl TestCase for TestCancelClosure {
                 &[solana_system_program::id()],
             )
             .unwrap();
-
-        // let vault = setup_vault(context, &alice, amount);
 
         context.advance_epoch();
         context.advance_slots(escrow::CLOSURE_SETTLEMENT_SLOTS);
