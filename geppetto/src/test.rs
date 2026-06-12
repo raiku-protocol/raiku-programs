@@ -123,11 +123,17 @@ impl Context {
 
         match self.svm.send_transaction(tx) {
             Ok(meta) => {
+                // for log in meta.logs {
+                //     println!("{}", log);
+                // }
                 self.cus_total += meta.compute_units_consumed;
                 self.svm.expire_blockhash();
                 Ok(())
             }
             Err(e) => {
+                // for log in e.meta.logs {
+                //     println!("{}", log);
+                // }
                 self.cus_total += e.meta.compute_units_consumed;
                 self.svm.expire_blockhash();
                 Err(e.err)

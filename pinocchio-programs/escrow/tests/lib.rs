@@ -58,8 +58,8 @@ impl TestCase for TestDeposit {
     }
 }
 
-pub struct TestDepositUnauthorizedSigner;
-impl TestCase for TestDepositUnauthorizedSigner {
+pub struct TestDepositUnauthorized;
+impl TestCase for TestDepositUnauthorized {
     const LABEL: &str = "deposit unauthorized signer";
 
     fn run(context: &mut Context) {
@@ -69,23 +69,59 @@ impl TestCase for TestDepositUnauthorizedSigner {
 
         let (vault, bump) = vault_for(&alice);
 
-        assert_eq!(
-            context.transact(
+        let res = context.transact(
+            meta::escrow_contract::PROGRAM_ID,
+            &bob, // oh no
+            &[&escrow::Deposit { amount, bump: bump as u64 }],
+            &[vault],
+            &[solana_system_program::id()],
+        );
+        if context.version == Version::Anchor {
+            assert_eq!(
+                res,
+                Err(TransactionError::InstructionError(0, InstructionError::Custom(2006)))
+            );
+        } else {
+            // Depending on the addr/bump we get either an invalid seed, or a privalige escalation
+            let a =
+                Err(TransactionError::InstructionError(0, InstructionError::PrivilegeEscalation));
+            let b = Err(TransactionError::InstructionError(
+                0,
+                InstructionError::ProgramFailedToComplete,
+            ));
+
+            assert!(res == a || res == b);
+        }
+    }
+}
+
+pub struct TestDepositPrefunded;
+impl TestCase for TestDepositPrefunded {
+    const LABEL: &str = "deposit into prefunded vault";
+
+    fn run(context: &mut Context) {
+        let amount = lamports(100_000_000);
+        let alice = context.initialized_account();
+
+        let (vault, bump) = vault_for(&alice);
+
+        // Anyone can transfer lamports to a PDA before it is initialized.
+        // The legitimate first deposit must still succeed; otherwise the
+        // vault can be permanently griefed by airdropping a rent-exempts lamports
+        // to the deterministic vault address.
+        // The worst part is that the user itself can prefund its vault account before calling
+        // deposit
+        context.svm.airdrop(&vault, 890880).unwrap();
+
+        context
+            .transact(
                 meta::escrow_contract::PROGRAM_ID,
-                &bob, // oh no
+                &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
-            ),
-            Err(TransactionError::InstructionError(
-                0,
-                if context.version == Version::Pinocchio {
-                    InstructionError::PrivilegeEscalation
-                } else {
-                    InstructionError::Custom(2006)
-                }
-            ))
-        )
+            )
+            .unwrap();
     }
 }
 
@@ -137,8 +173,8 @@ impl TestCase for TestTopUp {
     }
 }
 
-pub struct TestTopUpUnauthorizedSigner;
-impl TestCase for TestTopUpUnauthorizedSigner {
+pub struct TestTopUpUnauthorized;
+impl TestCase for TestTopUpUnauthorized {
     const LABEL: &str = "top up unauthorized signer";
 
     fn run(context: &mut Context) {
@@ -679,8 +715,13 @@ mod tests {
     }
 
     #[test]
-    fn deposit_unauthorized_signer() {
-        test_versions::<TestDepositUnauthorizedSigner>();
+    fn deposit_prefunded() {
+        test_versions::<TestDepositPrefunded>();
+    }
+
+    #[test]
+    fn deposit_unauthorized() {
+        test_versions::<TestDepositUnauthorized>();
     }
 
     #[test]
@@ -689,8 +730,8 @@ mod tests {
     }
 
     #[test]
-    fn topup_unauthorized_signer() {
-        test_versions::<TestTopUpUnauthorizedSigner>();
+    fn topup_unauthorized() {
+        test_versions::<TestTopUpUnauthorized>();
     }
 
     #[test]

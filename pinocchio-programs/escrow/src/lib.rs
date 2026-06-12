@@ -1,12 +1,14 @@
 #![no_std]
 
+use core::mem::size_of;
+
 use bytemuck::{Pod, Zeroable};
 use geppetto::prelude::*;
 use pinocchio::{
     cpi::Signer, default_panic_handler, error::ProgramError, instruction::seeds, no_allocator,
     program_entrypoint, AccountView, ProgramResult,
 };
-use pinocchio_system::instructions::{CreateAccount, Transfer};
+use pinocchio_system::instructions::{Assign, CreateAccount, Transfer};
 use raiku_programs_meta::escrow_contract;
 use raiku_types::currency::{lamports, Lamports};
 use solana_address::{address_eq, Address};
@@ -68,7 +70,7 @@ impl Instruction for Deposit {
         escrow_contract::instructions::deposit::DISCRIMINATOR
     }
 
-    fn invoke(self: Self, id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+    fn invoke(self: Self, program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
         let [user, vault, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
@@ -77,36 +79,35 @@ impl Instruction for Deposit {
             return Err(ProgramError::InsufficientFunds);
         }
 
-        if vault.data_len() == 0 {
+        if !vault.owned_by(program_id) {
             let bump = &[self.bump as u8];
             let seeds = seeds!(b"user-vault", user.address().as_ref(), bump);
             let signers = [Signer::from(&seeds)];
 
-            const SPACE: usize = core::mem::size_of::<VaultData>();
-
-            CreateAccount {
-                to: vault,
-                space: SPACE as u64,
-                owner: id,
-                from: user,
-                lamports: self.amount.lamports(),
+            if vault.lamports() == 0 {
+                CreateAccount {
+                    to: vault,
+                    space: size_of::<VaultData>() as u64,
+                    owner: program_id,
+                    from: user,
+                    lamports: self.amount.lamports(),
+                }
+                .invoke_signed(&signers)?;
+            } else {
+                Assign { account: vault, owner: program_id }.invoke_signed(&signers)?;
+                Transfer { from: user, to: vault, lamports: self.amount.lamports() }.invoke()?;
+                unsafe { (*vault.account_mut_ptr()).data_len = size_of::<VaultData>() as u64 }
             }
-            .invoke_signed(&signers)?;
-
+            // Freshly created/reassigned accounts
             *vault.data_mut()? = VaultData { owner: *user.address(), closing_epoch: NOT_CLOSING };
-            Ok(())
         } else {
             if !address_eq(&vault.data::<VaultData>()?.owner, user.address()) {
                 return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
             }
-
             Transfer { from: user, to: vault, lamports: self.amount.lamports() }.invoke()?;
-
-            // cancel account closure
             vault.data_mut::<VaultData>()?.closing_epoch = NOT_CLOSING;
-
-            Ok(())
         }
+        Ok(())
     }
 }
 
@@ -123,7 +124,7 @@ impl Instruction for SettlePayment {
         escrow_contract::instructions::settle_payment::DISCRIMINATOR
     }
 
-    fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+    fn invoke(self: Self, _program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
         let [user, vault, tip_account, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
@@ -165,7 +166,7 @@ impl Instruction for InitiateClosure {
         escrow_contract::instructions::initiate_closure::DISCRIMINATOR
     }
 
-    fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+    fn invoke(self: Self, _program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
         let [user, vault, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
@@ -197,7 +198,7 @@ impl Instruction for FinalizeClosure {
         escrow_contract::instructions::finalize_closure::DISCRIMINATOR
     }
 
-    fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+    fn invoke(self: Self, _program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
         let [user, vault, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
@@ -237,13 +238,13 @@ impl Instruction for FinalizeClosure {
 }
 
 pub fn process_instruction(
-    id: &Address,
+    program_id: &Address,
     accounts: &mut [AccountView],
     data: &[u8],
 ) -> ProgramResult {
-    None.or_else(|| Deposit::try_invoke(id, accounts, data))
-        .or_else(|| SettlePayment::try_invoke(id, accounts, data))
-        .or_else(|| InitiateClosure::try_invoke(id, accounts, data))
-        .or_else(|| FinalizeClosure::try_invoke(id, accounts, data))
+    None.or_else(|| Deposit::try_invoke(program_id, accounts, data))
+        .or_else(|| SettlePayment::try_invoke(program_id, accounts, data))
+        .or_else(|| InitiateClosure::try_invoke(program_id, accounts, data))
+        .or_else(|| FinalizeClosure::try_invoke(program_id, accounts, data))
         .unwrap_or(Err(ProgramError::InvalidInstructionData))
 }
