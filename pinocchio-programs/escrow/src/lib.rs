@@ -134,6 +134,9 @@ impl Instruction for SettlePayment {
         if !address_eq(&vault.data::<VaultData>()?.owner, user.address()) {
             return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
         }
+        if !user.is_signer() {
+            return Err(ProgramError::MissingRequiredSignature);
+        }
 
         let new_vault_balance = vault
             .lamports()
@@ -170,6 +173,9 @@ impl Instruction for InitiateClosure {
         let [user, vault, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
+        if !user.is_signer() {
+            return Err(ProgramError::MissingRequiredSignature);
+        }
 
         let mut vault_data = vault.data_mut::<VaultData>()?;
 
@@ -202,6 +208,9 @@ impl Instruction for FinalizeClosure {
         let [user, vault, ..] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
+        if !user.is_signer() {
+            return Err(ProgramError::MissingRequiredSignature);
+        }
 
         {
             let vault_data = vault.data::<VaultData>()?;
