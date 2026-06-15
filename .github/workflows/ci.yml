@@ -49,11 +49,11 @@ jobs:
       - name: Build Anchor
         run: anchor build
       - name: Build Pinocchio
-        run: scripts/build-pinocchio.sh
-      - name: Run anchor tests
-        run: anchor test --validator legacy -- --features testing
+        run: ./scripts/build-pinocchio.sh
       - name: Run litesvm tests
         run: cargo test
+      - name: Run anchor tests
+        run: anchor test --validator legacy -- --features testing
       - name: Validate
         run: ./scripts/validate-idl.sh escrow-contract
       - name: Validate
