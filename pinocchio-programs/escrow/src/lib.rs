@@ -71,7 +71,7 @@ impl Instruction for Deposit {
     }
 
     fn invoke(self: Self, program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
-        let [user, vault, ..] = accounts else {
+        let [user, vault, _system] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
 
@@ -124,12 +124,15 @@ impl Instruction for SettlePayment {
         escrow_contract::instructions::settle_payment::DISCRIMINATOR
     }
 
-    fn invoke(self: Self, _program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
-        let [user, vault, tip_account, ..] = accounts else {
+    fn invoke(self: Self, program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+        let [user, vault, tip_account] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
         if !is_valid_tip_payment_pda(tip_account.address()) {
             return Err(ProgramError::Custom(EscrowError::InvalidTipAccount as u32));
+        }
+        if !vault.owned_by(program_id) {
+            return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
         }
         if !address_eq(&vault.data::<VaultData>()?.owner, user.address()) {
             return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
@@ -169,12 +172,15 @@ impl Instruction for InitiateClosure {
         escrow_contract::instructions::initiate_closure::DISCRIMINATOR
     }
 
-    fn invoke(self: Self, _program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
-        let [user, vault, ..] = accounts else {
+    fn invoke(self: Self, program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+        let [user, vault] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
         if !user.is_signer() {
             return Err(ProgramError::MissingRequiredSignature);
+        }
+        if !vault.owned_by(program_id) {
+            return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
         }
 
         let mut vault_data = vault.data_mut::<VaultData>()?;
@@ -204,12 +210,15 @@ impl Instruction for FinalizeClosure {
         escrow_contract::instructions::finalize_closure::DISCRIMINATOR
     }
 
-    fn invoke(self: Self, _program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
-        let [user, vault, ..] = accounts else {
+    fn invoke(self: Self, program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+        let [user, vault] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
         if !user.is_signer() {
             return Err(ProgramError::MissingRequiredSignature);
+        }
+        if !vault.owned_by(program_id) {
+            return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
         }
 
         {
