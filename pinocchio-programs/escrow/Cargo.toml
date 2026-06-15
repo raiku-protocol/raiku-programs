@@ -1,0 +1,29 @@
+[package]
+name = "escrow"
+version = "0.2.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "escrow"
+
+[dependencies]
+bytemuck = { workspace = true, features = ["derive"] }
+geppetto = { workspace = true }
+pinocchio = { workspace = true }
+pinocchio-system = { workspace = true }
+raiku-programs-meta = { workspace = true }
+raiku-types = { workspace = true }
+solana-address = { workspace = true }
+solana-program-log = { workspace = true }
+solana-signer = { workspace = true }
+solana-sysvar = { workspace = true }
+
+[dev-dependencies]
+geppetto = { workspace = true, features = ["testing"] }
+solana-keypair = { workspace = true }
+solana-system-program = { workspace = true }
+solana-transaction = { workspace = true }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

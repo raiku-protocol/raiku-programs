@@ -135,14 +135,13 @@ build:
 
 .PHONY: test test-doc build-doc
 
-test-mollusk: export SBF_OUT_DIR=../../target/deploy
-test-mollusk: build # Run mollusk tests
+test-litesvm: build # Run litesvm tests
 	$(CARGO) test
 
 test-anchor: install test-doc
 	$(ANCHOR) test --validator legacy -- --features testing
 
-test: test-doc test-anchor test-mollusk
+test: test-doc test-anchor test-litesvm
 
 test-doc: # Run all documentation tests
 	$(CARGO) test --doc
