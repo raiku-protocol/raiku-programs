@@ -40,6 +40,7 @@ pub enum EscrowError {
     InvalidVaultOwner = 2,
     PrematureClosure = 6007,
     NotClosing = 6008,
+    InvalidSettlementAuthority = 6009,
 }
 
 impl From<EscrowError> for ProgramError {
@@ -137,6 +138,52 @@ impl Instruction for SettlePayment {
     }
 }
 
+/// Authority-gated counterpart to [`SettlePayment`]. The marketplace settlement
+/// authority signs (and pays the fee for) the settle on the bidder's behalf, so
+/// many settles can be packed into one authority-signed transaction. The bidder
+/// (`user`) is referenced only to bind the vault to its owner; it does not sign.
+#[repr(C)]
+#[derive(Zeroable, Pod, Clone, Copy)]
+pub struct SettlePaymentAuthorized {
+    pub slot: u64,
+    pub nonce: u64,
+    pub amount: Lamports,
+}
+
+impl Instruction for SettlePaymentAuthorized {
+    fn discriminator(&self) -> [u8; 8] {
+        escrow_contract::instructions::settle_payment_authorized::DISCRIMINATOR
+    }
+
+    fn invoke(self: Self, _id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
+        let [authority, user, vault, tip_account, ..] = accounts else {
+            return Err(ProgramError::NotEnoughAccountKeys);
+        };
+        if !authority.is_signer() {
+            return Err(ProgramError::MissingRequiredSignature);
+        }
+        if authority.address().as_array() != raiku_programs_meta::SETTLEMENT_AUTHORITY.as_array() {
+            return Err(EscrowError::InvalidSettlementAuthority.into());
+        }
+        if !is_valid_tip_payment_pda(tip_account.address()) {
+            return Err(ProgramError::InvalidAccountOwner);
+        }
+        if vault.data::<VaultData>()?.owner != *user.address() {
+            return Err(ProgramError::InvalidAccountOwner);
+        }
+
+        vault.set_lamports(
+            vault
+                .lamports()
+                .checked_sub(self.amount.lamports())
+                .ok_or(ProgramError::InsufficientFunds)?,
+        );
+        tip_account.set_lamports(tip_account.lamports() + self.amount.lamports());
+
+        Ok(())
+    }
+}
+
 #[repr(C)]
 #[derive(Zeroable, Pod, Clone, Copy)]
 pub struct InitiateClosure;
@@ -225,6 +272,7 @@ pub fn process_instruction(
 ) -> ProgramResult {
     None.or_else(|| Deposit::try_invoke(id, accounts, data))
         .or_else(|| SettlePayment::try_invoke(id, accounts, data))
+        .or_else(|| SettlePaymentAuthorized::try_invoke(id, accounts, data))
         .or_else(|| InitiateClosure::try_invoke(id, accounts, data))
         .or_else(|| FinalizeClosure::try_invoke(id, accounts, data))
         .unwrap_or(Err(ProgramError::InvalidInstructionData))

@@ -97,6 +97,53 @@ pub mod escrow_contract {
         Ok(())
     }
 
+    /// Settles payment on behalf of a bidder, authorized by the marketplace
+    /// settlement authority instead of the bidder's own signature. This lets the
+    /// marketplace pack many settles into one authority-signed transaction (the
+    /// bidder is not a tx signer and pays no fee), avoiding the per-bid fee-payer
+    /// rent gate and the write-lock contention of a single shared fee payer.
+    pub fn settle_payment_authorized(
+        ctx: Context<SettlePaymentAuthorized>,
+        _slot: u64,  // For transaction uniqueness
+        _nonce: u64, // For transaction uniqueness
+        amount: u64,
+    ) -> Result<()> {
+        require!(amount > 0, ErrorCode::ZeroSettlement);
+
+        // Only the configured marketplace settlement authority may settle on
+        // behalf of a bidder.
+        require_keys_eq!(
+            ctx.accounts.authority.key(),
+            raiku_programs_meta::SETTLEMENT_AUTHORITY,
+            ErrorCode::InvalidSettlementAuthority
+        );
+
+        // Verify the destination is a valid tip-payment PDA
+        let tip_account_key = ctx.accounts.tip_account.key();
+        require!(is_valid_tip_payment_pda(&tip_account_key), ErrorCode::InvalidTipAccount);
+
+        // Transfer lamports from vault to tip account (see settle_payment for why
+        // we mutate `lamports` directly rather than via the system program).
+        let vault_account_info = ctx.accounts.user_vault.to_account_info();
+        let tip_account_info = ctx.accounts.tip_account.to_account_info();
+
+        let vault_lamports = vault_account_info.lamports();
+        let tip_lamports = tip_account_info.lamports();
+
+        **vault_account_info.lamports.borrow_mut() =
+            vault_lamports.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
+        **tip_account_info.lamports.borrow_mut() =
+            tip_lamports.checked_add(amount).ok_or(ErrorCode::Overflow)?;
+
+        msg!(
+            "Authority settled {} lamports from user {} to tip account {}",
+            amount,
+            ctx.accounts.user.key(),
+            tip_account_key
+        );
+        Ok(())
+    }
+
     /// Allows a user to initiate closure of their vault.
     /// Making this request is the first part of a two part process.
     /// The closure can only be finalized in the following epoch (plus a
@@ -188,6 +235,32 @@ pub struct SettlePayment<'info> {
 }
 
 #[derive(Accounts)]
+pub struct SettlePaymentAuthorized<'info> {
+    /// Marketplace settlement authority. Signs (and typically pays the fee for)
+    /// the settlement on the bidder's behalf. Checked against
+    /// `raiku_programs_meta::SETTLEMENT_AUTHORITY` in the handler.
+    pub authority: Signer<'info>,
+
+    /// CHECK: vault-owner reference only; constrained to equal `user_vault.owner`
+    /// and used to derive the vault PDA below. Never written or signed.
+    pub user: UncheckedAccount<'info>,
+
+    /// User's vault PDA - derived from the (non-signing) `user` account
+    #[account(
+        mut,
+        seeds = [b"user-vault", user.key().as_ref()],
+        bump = user_vault.bump,
+        constraint = user_vault.owner == user.key() @ ErrorCode::InvalidVaultOwner
+    )]
+    pub user_vault: Account<'info, UserVault>,
+
+    /// Tip payment account - must be one of the 8 valid tip-payment PDAs
+    /// CHECK: Verified against derived tip-payment PDAs in instruction logic
+    #[account(mut)]
+    pub tip_account: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
 pub struct InitiateClosure<'info> {
     /// The user who wishes to close their account
     #[account()]
@@ -262,4 +335,6 @@ pub enum ErrorCode {
     ClosingNotInitiated,
     #[msg("Closing is initiated, but the waiting period has not yet elapsed")]
     UnripeForClosing,
+    #[msg("Signer is not the configured marketplace settlement authority")]
+    InvalidSettlementAuthority,
 }

@@ -268,6 +268,89 @@
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "settle_payment_authorized",
+      "docs": [
+        "Settles payment on behalf of a bidder, authorized by the marketplace",
+        "settlement authority instead of the bidder's signature (enables batching)."
+      ],
+      "discriminator": [
+        229,
+        183,
+        155,
+        6,
+        232,
+        152,
+        74,
+        1
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "Marketplace settlement authority"
+          ],
+          "signer": true
+        },
+        {
+          "name": "user",
+          "docs": [
+            "Vault-owner reference; not a signer"
+          ]
+        },
+        {
+          "name": "user_vault",
+          "docs": [
+            "User's vault PDA - derived from the user signer"
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  45,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "tip_account",
+          "docs": [
+            "Tip payment account - must be one of the 8 valid tip-payment PDAs"
+          ],
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "_slot",
+          "type": "u64"
+        },
+        {
+          "name": "_nonce",
+          "type": "u64"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -330,6 +413,11 @@
       "code": 6008,
       "name": "UnripeForClosing",
       "msg": "Closing is initiated, but the waiting period has not yet elapsed"
+    },
+    {
+      "code": 6009,
+      "name": "InvalidSettlementAuthority",
+      "msg": "Signer is not the configured marketplace settlement authority"
     }
   ],
   "types": [

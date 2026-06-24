@@ -8,6 +8,18 @@ use solana_signer::Signer;
 use solana_system_program;
 use solana_transaction::{InstructionError, TransactionError};
 
+/// Keypair matching the placeholder `meta::SETTLEMENT_AUTHORITY`. The 32-byte
+/// ed25519 seed below derives the pubkey baked into the program under test; the
+/// run() body asserts they agree so this fixture fails loudly if the constant
+/// is rotated.
+fn settlement_authority() -> Keypair {
+    const SEED: [u8; 32] = [
+        186, 126, 117, 135, 160, 238, 240, 97, 210, 27, 108, 47, 166, 119, 216, 84, 243, 83, 112,
+        60, 128, 113, 170, 196, 52, 98, 32, 111, 31, 162, 22, 147,
+    ];
+    Keypair::new_from_array(SEED)
+}
+
 fn setup_vault(context: &mut Context, account: &Keypair, amount: Lamports) -> Address {
     let (vault, vault_bump) = Address::find_program_address(
         &[b"user-vault", account.pubkey().as_ref()],
@@ -129,6 +141,58 @@ impl TestCase for TestSettlePayment {
 
         assert!(illegal.is_err());
         assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
+    }
+}
+
+pub struct TestSettlePaymentAuthorized;
+impl TestCase for TestSettlePaymentAuthorized {
+    const LABEL: &str = "settle payment authorized";
+
+    fn run(context: &mut Context) {
+        let amount = lamports(100_000_000);
+        let settle = lamports(10_000_000);
+
+        // Bidder: owns the vault, never signs the settle.
+        let alice = context.initialized_account();
+        let vault = setup_vault(context, &alice, amount);
+
+        // Marketplace settlement authority: signs + pays the fee.
+        let authority = settlement_authority();
+        assert_eq!(
+            authority.pubkey().as_array(),
+            meta::SETTLEMENT_AUTHORITY.as_array(),
+            "fixture keypair must match meta::SETTLEMENT_AUTHORITY"
+        );
+        context.svm.airdrop(&authority.pubkey(), Context::AIRDROP.lamports()).unwrap();
+
+        let (tip, _) = meta::TIP_ACCOUNTS[0];
+
+        // Authority settles on alice's behalf; alice (account 1) is not a signer.
+        context
+            .transact(
+                meta::escrow_contract::PROGRAM_ID,
+                &authority,
+                &[&escrow::SettlePaymentAuthorized { amount: settle, slot: 0, nonce: 0 }],
+                &[alice.pubkey(), vault, tip],
+                &[],
+            )
+            .unwrap();
+
+        assert_eq!(context.svm.get_account(&tip).unwrap().lamports, settle.lamports());
+
+        // A signer that is not the configured authority is rejected.
+        let imposter = context.initialized_account();
+        let rejected = context.transact(
+            meta::escrow_contract::PROGRAM_ID,
+            &imposter,
+            &[&escrow::SettlePaymentAuthorized { amount: settle, slot: 0, nonce: 0 }],
+            &[alice.pubkey(), vault, tip],
+            &[],
+        );
+        assert!(rejected.is_err());
+
+        // Funds did not move on the rejected attempt.
+        assert_eq!(context.svm.get_account(&tip).unwrap().lamports, settle.lamports());
     }
 }
 
@@ -328,6 +392,11 @@ mod tests {
     #[test]
     fn settle() {
         test_versions::<TestSettlePayment>();
+    }
+
+    #[test]
+    fn settle_authorized() {
+        test_versions::<TestSettlePaymentAuthorized>();
     }
 
     #[test]
