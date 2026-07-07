@@ -8,11 +8,8 @@ use solana_signer::Signer;
 use solana_system_program;
 use solana_transaction::{InstructionError, TransactionError};
 
-fn vault_for(account: &Keypair) -> (Address, u8) {
-    Address::find_program_address(
-        &[b"user-vault", account.pubkey().as_ref()],
-        &meta::escrow_contract::PROGRAM_ID,
-    )
+fn vault_for(account: &Keypair, v: Version) -> (Address, u8) {
+    Address::find_program_address(&[b"user-vault", account.pubkey().as_ref()], &v.id())
 }
 
 pub struct TestDeposit;
@@ -28,11 +25,11 @@ impl TestCase for TestDeposit {
             assert_eq!(ac.lamports, Context::AIRDROP.lamports());
         }
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -50,10 +47,7 @@ impl TestCase for TestDeposit {
                 assert!(vault_account.lamports >= amount.lamports() - margin);
             }
 
-            // assert vault has correct owner
-            if let Version::Pinocchio = context.version {
-                assert_eq!(&vault_account.data[0..32], alice.pubkey().as_ref());
-            }
+            assert_eq!(&vault_account.data[8..40], alice.pubkey().as_ref());
         }
     }
 }
@@ -67,10 +61,10 @@ impl TestCase for TestDepositUnauthorized {
         let alice = context.initialized_account();
         let bob = context.initialized_account();
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         let res = context.transact(
-            meta::escrow_contract::PROGRAM_ID,
+            context.version.id(),
             &bob, // oh no
             &[&escrow::Deposit { amount, bump: bump as u64 }],
             &[vault],
@@ -103,7 +97,7 @@ impl TestCase for TestDepositPrefunded {
         let amount = lamports(100_000_000);
         let alice = context.initialized_account();
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         // Anyone can transfer lamports to a PDA before it is initialized.
         // The legitimate first deposit must still succeed; otherwise the
@@ -115,7 +109,7 @@ impl TestCase for TestDepositPrefunded {
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -133,11 +127,11 @@ impl TestCase for TestTopUp {
         let amount = lamports(100_000_000);
         let alice = context.initialized_account();
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -147,7 +141,7 @@ impl TestCase for TestTopUp {
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -166,9 +160,7 @@ impl TestCase for TestTopUp {
             }
 
             // assert vault still has correct owner
-            if let Version::Pinocchio = context.version {
-                assert_eq!(&vault_account.data[0..32], alice.pubkey().as_ref());
-            }
+            assert_eq!(&vault_account.data[8..40], alice.pubkey().as_ref());
         }
     }
 }
@@ -182,13 +174,13 @@ impl TestCase for TestTopUpUnauthorized {
         let alice = context.initialized_account();
         let bob = context.initialized_account();
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         // first, correct deposit
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -200,7 +192,7 @@ impl TestCase for TestTopUpUnauthorized {
 
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &bob,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -228,11 +220,11 @@ impl TestCase for TestSettlePayment {
 
         let alice = context.initialized_account();
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -243,7 +235,7 @@ impl TestCase for TestSettlePayment {
         for (tip, _) in meta::TIP_ACCOUNTS {
             context
                 .transact(
-                    meta::escrow_contract::PROGRAM_ID,
+                    context.version.id(),
                     &alice,
                     &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0 }],
                     &[vault, tip],
@@ -260,7 +252,7 @@ impl TestCase for TestSettlePayment {
 
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::SettlePayment { amount, slot: 0, nonce: 0 }],
                 &[vault, tip_account_trust_me_bro],
@@ -287,13 +279,13 @@ impl TestCase for TestSettleUnauthorized {
         let alice = context.initialized_account();
         let bob = context.initialized_account();
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         // alice deposits
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -306,7 +298,7 @@ impl TestCase for TestSettleUnauthorized {
         // bob tries to settle from alices account, how rude!
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &bob, // oh no
                 &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0 }],
                 &[vault, tip],
@@ -333,11 +325,11 @@ impl TestCase for TestInitiateClosure {
 
         let alice = context.initialized_account();
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -355,13 +347,7 @@ impl TestCase for TestInitiateClosure {
         }
 
         context
-            .transact(
-                meta::escrow_contract::PROGRAM_ID,
-                &alice,
-                &[&escrow::InitiateClosure],
-                &[vault],
-                &[],
-            )
+            .transact(context.version.id(), &alice, &[&escrow::InitiateClosure], &[vault], &[])
             .unwrap();
 
         {
@@ -388,11 +374,11 @@ impl TestCase for TestInitiateClosureUnauthorized {
         let alice = context.initialized_account();
         let bob = context.initialized_account();
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -402,7 +388,7 @@ impl TestCase for TestInitiateClosureUnauthorized {
 
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &bob,
                 &[&escrow::InitiateClosure],
                 &[vault],
@@ -430,11 +416,11 @@ impl TestCase for TestFinalizeClosure {
 
         // fund vault
         let amount = lamports(100_000_000);
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -445,7 +431,7 @@ impl TestCase for TestFinalizeClosure {
         // Finalize without initiating
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::FinalizeClosure],
                 &[vault],
@@ -459,19 +445,13 @@ impl TestCase for TestFinalizeClosure {
 
         // Initiate closure
         context
-            .transact(
-                meta::escrow_contract::PROGRAM_ID,
-                &alice,
-                &[&escrow::InitiateClosure],
-                &[vault],
-                &[],
-            )
+            .transact(context.version.id(), &alice, &[&escrow::InitiateClosure], &[vault], &[])
             .unwrap();
 
         // Finalize without waiting
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::FinalizeClosure],
                 &[vault],
@@ -486,7 +466,7 @@ impl TestCase for TestFinalizeClosure {
         // Finalize too early in next epoch
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::FinalizeClosure],
                 &[vault],
@@ -504,7 +484,7 @@ impl TestCase for TestFinalizeClosure {
         // almost there!
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::FinalizeClosure],
                 &[vault],
@@ -521,13 +501,7 @@ impl TestCase for TestFinalizeClosure {
         // All good!
 
         context
-            .transact(
-                meta::escrow_contract::PROGRAM_ID,
-                &alice,
-                &[&escrow::FinalizeClosure],
-                &[vault],
-                &[],
-            )
+            .transact(context.version.id(), &alice, &[&escrow::FinalizeClosure], &[vault], &[])
             .unwrap();
 
         {
@@ -553,11 +527,11 @@ impl TestCase for TestFinalizeClosureUnauthorized {
 
         // fund vault
         let amount = lamports(100_000_000);
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -572,7 +546,7 @@ impl TestCase for TestFinalizeClosureUnauthorized {
 
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &bob, // oh no
                 &[&escrow::FinalizeClosure],
                 &[vault],
@@ -600,11 +574,11 @@ impl TestCase for TestCancelClosure {
         // fund vault
         let amount = lamports(100_000_000);
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -615,7 +589,7 @@ impl TestCase for TestCancelClosure {
         // Finalize without initiating
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::FinalizeClosure],
                 &[vault],
@@ -629,19 +603,13 @@ impl TestCase for TestCancelClosure {
 
         // Initiate closure
         context
-            .transact(
-                meta::escrow_contract::PROGRAM_ID,
-                &alice,
-                &[&escrow::InitiateClosure],
-                &[vault],
-                &[],
-            )
+            .transact(context.version.id(), &alice, &[&escrow::InitiateClosure], &[vault], &[])
             .unwrap();
 
         // re-deposit
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -656,7 +624,7 @@ impl TestCase for TestCancelClosure {
 
         assert_eq!(
             context.transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::FinalizeClosure],
                 &[vault],
@@ -679,11 +647,11 @@ impl TestCase for TestFinalizeClosureLater {
 
         let alice = context.initialized_account();
 
-        let (vault, bump) = vault_for(&alice);
+        let (vault, bump) = vault_for(&alice, context.version);
 
         context
             .transact(
-                meta::escrow_contract::PROGRAM_ID,
+                context.version.id(),
                 &alice,
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
@@ -693,13 +661,7 @@ impl TestCase for TestFinalizeClosureLater {
 
         // Initiate closure
         context
-            .transact(
-                meta::escrow_contract::PROGRAM_ID,
-                &alice,
-                &[&escrow::InitiateClosure],
-                &[vault],
-                &[],
-            )
+            .transact(context.version.id(), &alice, &[&escrow::InitiateClosure], &[vault], &[])
             .unwrap();
 
         // advance epoch twice
@@ -708,13 +670,7 @@ impl TestCase for TestFinalizeClosureLater {
 
         // should succeed even before slot limit
         context
-            .transact(
-                meta::escrow_contract::PROGRAM_ID,
-                &alice,
-                &[&escrow::FinalizeClosure],
-                &[vault],
-                &[],
-            )
+            .transact(context.version.id(), &alice, &[&escrow::FinalizeClosure], &[vault], &[])
             .unwrap();
     }
 }
