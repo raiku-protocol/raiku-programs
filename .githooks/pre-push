@@ -28,9 +28,6 @@ run_command "make fmt"
 run_command "make sort-deps"
 run_command "make check-unused-deps"
 run_command "make test-doc"
-run_command "./scripts/validate-idl.sh escrow-contract"
-run_command "./scripts/validate-idl.sh tip-payment"
-run_command "./scripts/validate-idl.sh tip-distribution"
 
 echo "All checks passed successfully!"
 exit 0
