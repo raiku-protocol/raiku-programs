@@ -32,6 +32,13 @@ impl Version {
             Self::Pinocchio => "../../target/sbpf-solana-solana/release/escrow.so",
         }
     }
+
+    pub fn id(self) -> solana_pubkey::Pubkey {
+        match self {
+            Self::Anchor => meta::escrow_contract::PROGRAM_ID,
+            Self::Pinocchio => meta::ESCROW_PROGRAM_V3_ID,
+        }
+    }
 }
 
 pub struct Context {
@@ -55,7 +62,7 @@ impl Context {
 
         svm.set_sysvar(&EpochSchedule::default());
 
-        svm.add_program_from_file(meta::escrow_contract::PROGRAM_ID, version.program()).unwrap();
+        svm.add_program_from_file(version.id(), version.program()).unwrap();
 
         Context { svm, version, label, cus_total: 0 }
     }
