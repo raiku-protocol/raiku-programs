@@ -131,6 +131,10 @@ fn accounts() {
     let tip_distribution_program_id =
         Pubkey::from_str_const(tip_distribution_idl.get_str("/address"));
 
+    let escrow_idl: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../idl/escrow_contract.json")).unwrap();
+    let escrow_program_id = Pubkey::from_str_const(escrow_idl.get_str("/address"));
+
     let mut out = String::new();
 
     // TIP PAYMENT ACCOUNTS
@@ -142,6 +146,25 @@ fn accounts() {
     for i in 0..N_ACCOUNTS {
         let seed = format!("TIP_ACCOUNT_{}", i);
         let (key, bump) = Pubkey::find_program_address(&[seed.as_bytes()], &tip_payment_program_id);
+        out.push_str(&format!("  (solana_pubkey::pubkey!(\"{key}\"), {bump}),\n"));
+    }
+
+    out.push_str("];\n");
+
+    // RAIKU FEE ACCOUNTS
+    //
+    // Escrow-owned PDAs that collect the per-settlement fee repaid to the
+    // marketplace fee payer. Spread over `N_ACCOUNTS` like `TIP_ACCOUNTS` so
+    // the winner payment txs landing in the same target slot don't all
+    // write-lock a single account and serialize.
+
+    out.push_str(&format!(
+        "pub const RAIKU_FEE_ACCOUNTS: [(solana_pubkey::Pubkey, u8); {N_ACCOUNTS}] = [\n"
+    ));
+
+    for i in 0..N_ACCOUNTS {
+        let seed = format!("raiku-fee-{}", i);
+        let (key, bump) = Pubkey::find_program_address(&[seed.as_bytes()], &escrow_program_id);
         out.push_str(&format!("  (solana_pubkey::pubkey!(\"{key}\"), {bump}),\n"));
     }
 
