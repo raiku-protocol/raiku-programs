@@ -196,8 +196,8 @@
       "name": "settle_payment",
       "docs": [
         "Settles payment by transferring SOL from user's vault to a tip-payment PDA,",
-        "plus `fee` lamports to the marketplace paymaster that co-signs as tx fee payer.",
-        "The user signs to authorize the spend; the paymaster signs as tx fee payer."
+        "plus `fee` lamports to the marketplace signer that co-signs as tx fee payer.",
+        "The user signs to authorize the spend; the marketplace signer signs as tx fee payer."
       ],
       "discriminator": [
         129,
@@ -255,9 +255,9 @@
           "writable": true
         },
         {
-          "name": "paymaster",
+          "name": "marketplace_signer",
           "docs": [
-            "Marketplace paymaster: the transaction fee payer, which co-signs the",
+            "Marketplace signert: the transaction fee payer, which co-signs the",
             "settlement. Must be a signer. Receives `fee` lamports from the vault,",
             "netting its network-fee outlay to zero."
           ],
