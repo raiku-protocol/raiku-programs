@@ -8,16 +8,6 @@ pub const TIP_ACCOUNTS: [(solana_pubkey::Pubkey, u8); 8] = [
   (solana_pubkey::pubkey!("32PQgBd9AjD81PnAawffTdcd4U4bL17DWbivqnpRNctL"), 253),
   (solana_pubkey::pubkey!("C34LvUyitLFRAQVh8z2P5eKE3JjscqzfdGJjWLPDcLC1"), 254),
 ];
-pub const RAIKU_FEE_ACCOUNTS: [(solana_pubkey::Pubkey, u8); 8] = [
-  (solana_pubkey::pubkey!("HYYfDjcYVUtk4WcyM1wPL76VJq9oyNzCJkMq5ZBEwAc3"), 254),
-  (solana_pubkey::pubkey!("561SwUiLMxf7CKdiFQ9rqKoFaP73hmNjR9QFYpgEqVwT"), 255),
-  (solana_pubkey::pubkey!("LAw28V8puwZgrqAAm65z8MG5qHpAH8wzXwgY3kz8aDm"), 255),
-  (solana_pubkey::pubkey!("D9cUNg4wjNfYHAth6CSM2vK5KEKZaRZa7qB9uU58ebxB"), 255),
-  (solana_pubkey::pubkey!("AvWLczxbj9jBuS3g1iLbWsZTpFbEXcDKLY6mN8kCVvJ5"), 253),
-  (solana_pubkey::pubkey!("DWJBYi7RB9GbpsHqdvWKUXEEN4WhayB8WauKvED9MTXm"), 255),
-  (solana_pubkey::pubkey!("62s6kSyZqcsmy82Qf91dFSMqZCc5Qu4ETkUJ5P8mytUN"), 255),
-  (solana_pubkey::pubkey!("4Vp625jpZTMH7n1EH6peHPRDCYztm8vnnSUu8Bx2ptHc"), 255),
-];
 pub const TIP_PAYMENT_CONFIG_ACCOUNT: (solana_pubkey::Pubkey, u8) = 
   (solana_pubkey::pubkey!("E2GdYQfPKg8RouQgnxbRx6F3WHwMJCrZcn8ULUBSH51N"), 255);
 pub const TIP_DISTRIBUTION_CONFIG_ACCOUNT: (solana_pubkey::Pubkey, u8) = 

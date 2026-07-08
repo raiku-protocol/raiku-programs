@@ -196,8 +196,8 @@
       "name": "settle_payment",
       "docs": [
         "Settles payment by transferring SOL from user's vault to a tip-payment PDA,",
-        "plus a fixed fee to a Raiku fee account that repays the marketplace fee payer.",
-        "The user signs to authorize the spend; the marketplace signs as tx fee payer."
+        "plus `fee` lamports to the marketplace paymaster that co-signs as tx fee payer.",
+        "The user signs to authorize the spend; the paymaster signs as tx fee payer."
       ],
       "discriminator": [
         129,
@@ -255,12 +255,14 @@
           "writable": true
         },
         {
-          "name": "fee_account",
+          "name": "paymaster",
           "docs": [
-            "Raiku fee recipient - must be one of the RAIKU_FEE_ACCOUNTS PDAs.",
-            "Receives `fee` lamports from the vault to repay the marketplace fee payer."
+            "Marketplace paymaster: the transaction fee payer, which co-signs the",
+            "settlement. Must be a signer. Receives `fee` lamports from the vault,",
+            "netting its network-fee outlay to zero."
           ],
-          "writable": true
+          "writable": true,
+          "signer": true
         }
       ],
       "args": [
