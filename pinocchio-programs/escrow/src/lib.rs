@@ -54,6 +54,7 @@ pub enum EscrowError {
 #[repr(C)]
 #[derive(Zeroable, Pod, Clone, Copy)]
 pub struct VaultData {
+    pub disc: [u8; 8],
     pub owner: Address,
     pub closing_epoch: u64,
 }
@@ -99,7 +100,11 @@ impl Instruction for Deposit {
                 unsafe { (*vault.account_mut_ptr()).data_len = size_of::<VaultData>() as u64 }
             }
             // Freshly created/reassigned accounts
-            *vault.data_mut()? = VaultData { owner: *user.address(), closing_epoch: NOT_CLOSING };
+            *vault.data_mut()? = VaultData {
+                disc: raiku_programs_meta::escrow_contract::accounts::UserVault::DISCRIMINATOR,
+                owner: *user.address(),
+                closing_epoch: NOT_CLOSING,
+            };
         } else {
             if !address_eq(&vault.data::<VaultData>()?.owner, user.address()) {
                 return Err(ProgramError::Custom(EscrowError::InvalidVaultOwner as u32));
