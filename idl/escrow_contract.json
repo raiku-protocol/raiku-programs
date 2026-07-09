@@ -195,9 +195,10 @@
     {
       "name": "settle_payment",
       "docs": [
-        "Settles payment by transferring SOL from user's vault to a tip-payment PDA,",
-        "plus `fee` lamports to the marketplace signer that co-signs as tx fee payer.",
-        "The user signs to authorize the spend; the marketplace signer signs as tx fee payer."
+        "Settles payment: the vault pays `amount` to a tip-payment PDA and `fee`",
+        "to the marketplace signer (the tx fee payer that co-signs). The user",
+        "authorizes the spend; the marketplace reimburses its network fee via",
+        "`fee`, netting to zero."
       ],
       "discriminator": [
         129,
@@ -257,9 +258,8 @@
         {
           "name": "marketplace_signer",
           "docs": [
-            "Marketplace signert: the transaction fee payer, which co-signs the",
-            "settlement. Must be a signer. Receives `fee` lamports from the vault,",
-            "netting its network-fee outlay to zero."
+            "Marketplace signer: the transaction fee payer that co-signs the",
+            "settlement and is reimbursed `fee` from the vault (nets to zero)"
           ],
           "writable": true,
           "signer": true
@@ -267,7 +267,7 @@
       ],
       "args": [
         {
-          "name": "fee",
+          "name": "_slot",
           "type": "u64"
         },
         {
@@ -276,6 +276,10 @@
         },
         {
           "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "fee",
           "type": "u64"
         }
       ]
