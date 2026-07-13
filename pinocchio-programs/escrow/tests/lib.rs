@@ -640,8 +640,6 @@ impl TestCase for TestFinalizeClosure {
             ))
         );
 
-        context.advance_epoch();
-
         // Finalize too early in next epoch
         assert_eq!(
             context.transact(
@@ -658,6 +656,7 @@ impl TestCase for TestFinalizeClosure {
             ))
         );
 
+        context.advance_epoch();
         context.advance_slots(escrow::CLOSURE_SETTLEMENT_SLOTS - 1);
 
         // almost there!
