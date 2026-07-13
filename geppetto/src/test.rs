@@ -99,21 +99,26 @@ impl Context {
 
     /// Simplified transaction wrapper
     ///
-    /// Assumes one `signer` that is also first account and payer
+    /// `signers[0]` is the lead signer and first account; further signers are
+    /// appended as writable signer accounts after `accounts_ro`. `payer` is
+    /// the fee payer and must be one of `signers`.
     ///
     /// Always expires blockhash
     pub fn transact(
         &mut self,
         program_id: Address,
-        signer: &Keypair,
+        payer: &Keypair,
+        signers: &[&Keypair],
         instructions: &[&dyn crate::SolanaInstruction],
         accounts_rw: &[Address],
         accounts_ro: &[Address],
     ) -> Result<(), TransactionError> {
-        let mut accounts = Vec::with_capacity(accounts_rw.len() + accounts_ro.len() + 1);
-        accounts.push(AccountMeta::new(signer.pubkey(), true));
+        let mut accounts =
+            Vec::with_capacity(signers.len() + accounts_rw.len() + accounts_ro.len());
+        accounts.push(AccountMeta::new(signers[0].pubkey(), true));
         accounts.extend(accounts_rw.iter().map(|adr| AccountMeta::new(*adr, false)));
         accounts.extend(accounts_ro.iter().map(|adr| AccountMeta::new_readonly(*adr, false)));
+        accounts.extend(signers[1..].iter().map(|kp| AccountMeta::new(kp.pubkey(), true)));
 
         let mut sol_instructions = Vec::with_capacity(instructions.len());
 
@@ -123,76 +128,8 @@ impl Context {
 
         let tx = Transaction::new_signed_with_payer(
             &sol_instructions,
-            Some(&signer.pubkey()),
-            &[signer],
-            self.svm.latest_blockhash(),
-        );
-
-        match self.svm.send_transaction(tx) {
-            Ok(meta) => {
-                // for log in meta.logs {
-                //     println!("{}", log);
-                // }
-                self.cus_total += meta.compute_units_consumed;
-                self.svm.expire_blockhash();
-                Ok(())
-            }
-            Err(e) => {
-                // for log in e.meta.logs {
-                //     println!("{}", log);
-                // }
-                self.cus_total += e.meta.compute_units_consumed;
-                self.svm.expire_blockhash();
-                Err(e.err)
-            }
-        }
-    }
-
-    /// Transaction wrapper that supports additional signer accounts.
-    ///
-    /// `payer` is the transaction fee payer and must be either `signer` or one
-    /// of the additional signers.
-    pub fn transact_with_additional_signers(
-        &mut self,
-        program_id: Address,
-        signer: &Keypair,
-        payer: &Keypair,
-        instructions: &[&dyn crate::SolanaInstruction],
-        accounts_rw: &[Address],
-        accounts_ro: &[Address],
-        additional_signers_rw: &[&Keypair],
-        additional_signers_ro: &[&Keypair],
-    ) -> Result<(), TransactionError> {
-        let mut accounts = Vec::with_capacity(
-            accounts_rw.len() +
-                accounts_ro.len() +
-                additional_signers_rw.len() +
-                additional_signers_ro.len() +
-                1,
-        );
-        accounts.push(AccountMeta::new(signer.pubkey(), true));
-        accounts.extend(accounts_rw.iter().map(|adr| AccountMeta::new(*adr, false)));
-        accounts.extend(accounts_ro.iter().map(|adr| AccountMeta::new_readonly(*adr, false)));
-        accounts.extend(additional_signers_rw.iter().map(|kp| AccountMeta::new(kp.pubkey(), true)));
-        accounts.extend(
-            additional_signers_ro.iter().map(|kp| AccountMeta::new_readonly(kp.pubkey(), true)),
-        );
-
-        let mut sol_instructions = Vec::with_capacity(instructions.len());
-        for i in instructions {
-            sol_instructions.push(i.as_instruction(program_id, accounts.clone()));
-        }
-
-        let mut signers =
-            Vec::with_capacity(1 + additional_signers_rw.len() + additional_signers_ro.len());
-        signers.push(signer);
-        signers.extend(additional_signers_rw.iter().copied());
-        signers.extend(additional_signers_ro.iter().copied());
-
-        let tx = Transaction::new_signed_with_payer(
-            &sol_instructions,
             Some(&payer.pubkey()),
-            &signers,
+            signers,
             self.svm.latest_blockhash(),
         );
 
