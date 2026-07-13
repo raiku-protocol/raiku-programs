@@ -146,8 +146,9 @@ impl Instruction for SettlePayment {
         if !user.is_signer() {
             return Err(ProgramError::MissingRequiredSignature);
         }
-        // The marketplace co-signs as fee payer, so its signature proves the fee
-        // reimbursement lands on a marketplace-controlled account.
+        // Recipient identity is not enforced on-chain: the fee is reimbursed
+        // from the signing user's own vault, so the co-signature only proves
+        // the recipient consented to act as fee payer.
         if !marketplace_signer.is_signer() {
             return Err(ProgramError::MissingRequiredSignature);
         }

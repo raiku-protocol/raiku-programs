@@ -368,6 +368,40 @@ impl TestCase for TestSettlePayment {
                 );
 
                 assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
+
+                let tip = meta::TIP_ACCOUNTS[0].0;
+
+                // legacy 3-account shape is rejected
+                assert_eq!(
+                    context.transact(
+                        context.version.id(),
+                        &alice,
+                        &[&alice],
+                        &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
+                        &[vault, tip],
+                        &[],
+                    ),
+                    Err(TransactionError::InstructionError(
+                        0,
+                        InstructionError::NotEnoughAccountKeys
+                    ))
+                );
+
+                // marketplace present but not signing
+                assert_eq!(
+                    context.transact(
+                        context.version.id(),
+                        &alice,
+                        &[&alice],
+                        &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
+                        &[vault, tip, marketplace.pubkey()],
+                        &[],
+                    ),
+                    Err(TransactionError::InstructionError(
+                        0,
+                        InstructionError::MissingRequiredSignature
+                    ))
+                );
             }
         }
     }
