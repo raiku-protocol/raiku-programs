@@ -210,6 +210,31 @@ impl TestCase for TestTopUpUnauthorized {
     }
 }
 
+/// The v2 (Anchor) `settle_payment` wire shape: no fee, no marketplace
+/// signer. The deployed v2 program keeps this layout; only the v3
+/// (pinocchio) program supports the paymaster shape.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Zeroable, bytemuck::Pod)]
+struct LegacySettlePayment {
+    slot: u64,
+    nonce: u64,
+    amount: raiku_types::currency::Lamports,
+}
+
+impl geppetto::Instruction for LegacySettlePayment {
+    fn discriminator(&self) -> [u8; 8] {
+        meta::escrow_contract::instructions::settle_payment::DISCRIMINATOR
+    }
+
+    fn invoke(
+        self,
+        _program_id: &Address,
+        _accounts: &mut [pinocchio::AccountView],
+    ) -> pinocchio::ProgramResult {
+        unreachable!("client-side test builder only")
+    }
+}
+
 pub struct TestSettlePayment;
 impl TestCase for TestSettlePayment {
     const LABEL: &str = "settle payment";
@@ -217,12 +242,8 @@ impl TestCase for TestSettlePayment {
     fn run(context: &mut Context) {
         let amount = lamports(100_000_000);
         let settle = lamports(10_000_000);
-        // 2 signatures (user + marketplace) x 5_000 base fee: the vault
-        // reimburses exactly what the marketplace pays as tx fee payer.
-        let fee = lamports(10_000);
 
         let alice = context.initialized_account();
-        let marketplace = context.initialized_account();
 
         let (vault, bump) = vault_for(&alice, context.version);
 
@@ -236,65 +257,127 @@ impl TestCase for TestSettlePayment {
             )
             .unwrap();
 
-        let alice_initial = context.svm.get_account(&alice.pubkey()).unwrap().lamports;
-        let marketplace_initial = context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
-        let vault_initial = context.svm.get_account(&vault).unwrap().lamports;
-
-        for (tip, _) in meta::TIP_ACCOUNTS {
-            context
-                .transact_with_additional_signers(
-                    context.version.id(),
-                    &alice,
-                    &marketplace,
-                    &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
-                    &[vault, tip],
-                    &[],
-                    &[&marketplace],
-                    &[],
-                )
-                .unwrap();
-
-            let tip_account = context.svm.get_account(&tip).unwrap();
-
-            assert_eq!(tip_account.lamports, settle.lamports())
+        match context.version {
+            Version::Anchor => settle_legacy(context, &alice, vault, amount, settle),
+            Version::Pinocchio => settle_paymaster(context, &alice, vault, amount, settle),
         }
+    }
+}
 
-        // The bidder's wallet is never debited: the marketplace pays the tx
-        // fee and the vault reimburses it, so the marketplace nets zero.
-        let alice_final = context.svm.get_account(&alice.pubkey()).unwrap().lamports;
-        assert_eq!(alice_final, alice_initial);
-
-        let marketplace_final = context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
-        assert_eq!(marketplace_final, marketplace_initial);
-
-        let vault_final = context.svm.get_account(&vault).unwrap().lamports;
-        assert_eq!(
-            vault_final,
-            vault_initial -
-                (settle.lamports() + fee.lamports()) * (meta::TIP_ACCOUNTS.len() as u64)
-        );
-
-        let tip_account_trust_me_bro = context.empty_account().pubkey();
-
-        assert_eq!(
-            context.transact_with_additional_signers(
+/// v2: the user is sole signer and fee payer, 3 accounts, 24-byte data.
+fn settle_legacy(
+    context: &mut Context,
+    alice: &Keypair,
+    vault: Address,
+    amount: raiku_types::currency::Lamports,
+    settle: raiku_types::currency::Lamports,
+) {
+    for (tip, _) in meta::TIP_ACCOUNTS {
+        context
+            .transact(
                 context.version.id(),
-                &alice,
+                alice,
+                &[&LegacySettlePayment { amount: settle, slot: 0, nonce: 0 }],
+                &[vault, tip],
+                &[],
+            )
+            .unwrap();
+
+        let tip_account = context.svm.get_account(&tip).unwrap();
+
+        assert_eq!(tip_account.lamports, settle.lamports())
+    }
+
+    let tip_account_trust_me_bro = context.empty_account().pubkey();
+
+    assert_eq!(
+        context.transact(
+            context.version.id(),
+            alice,
+            &[&LegacySettlePayment { amount, slot: 0, nonce: 0 }],
+            &[vault, tip_account_trust_me_bro],
+            &[],
+        ),
+        Err(TransactionError::InstructionError(
+            0,
+            InstructionError::Custom(escrow::EscrowError::InvalidTipAccount as u32)
+        ))
+    );
+
+    assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
+}
+
+/// v3: the marketplace co-signs as fee payer and is reimbursed from the vault.
+fn settle_paymaster(
+    context: &mut Context,
+    alice: &Keypair,
+    vault: Address,
+    amount: raiku_types::currency::Lamports,
+    settle: raiku_types::currency::Lamports,
+) {
+    // 2 signatures (user + marketplace) x 5_000 base fee: the vault
+    // reimburses exactly what the marketplace pays as tx fee payer.
+    let fee = lamports(10_000);
+
+    let marketplace = context.initialized_account();
+
+    let alice_initial = context.svm.get_account(&alice.pubkey()).unwrap().lamports;
+    let marketplace_initial = context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
+    let vault_initial = context.svm.get_account(&vault).unwrap().lamports;
+
+    for (tip, _) in meta::TIP_ACCOUNTS {
+        context
+            .transact_with_additional_signers(
+                context.version.id(),
+                alice,
                 &marketplace,
-                &[&escrow::SettlePayment { amount, slot: 0, nonce: 0, fee }],
-                &[vault, tip_account_trust_me_bro],
+                &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
+                &[vault, tip],
                 &[],
                 &[&marketplace],
                 &[],
-            ),
-            Err(TransactionError::InstructionError(
-                0,
-                InstructionError::Custom(escrow::EscrowError::InvalidTipAccount as u32)
-            ))
-        );
+            )
+            .unwrap();
 
-        assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
+        let tip_account = context.svm.get_account(&tip).unwrap();
+
+        assert_eq!(tip_account.lamports, settle.lamports())
     }
+
+    // The bidder's wallet is never debited: the marketplace pays the tx
+    // fee and the vault reimburses it, so the marketplace nets zero.
+    let alice_final = context.svm.get_account(&alice.pubkey()).unwrap().lamports;
+    assert_eq!(alice_final, alice_initial);
+
+    let marketplace_final = context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
+    assert_eq!(marketplace_final, marketplace_initial);
+
+    let vault_final = context.svm.get_account(&vault).unwrap().lamports;
+    assert_eq!(
+        vault_final,
+        vault_initial - (settle.lamports() + fee.lamports()) * (meta::TIP_ACCOUNTS.len() as u64)
+    );
+
+    let tip_account_trust_me_bro = context.empty_account().pubkey();
+
+    assert_eq!(
+        context.transact_with_additional_signers(
+            context.version.id(),
+            alice,
+            &marketplace,
+            &[&escrow::SettlePayment { amount, slot: 0, nonce: 0, fee }],
+            &[vault, tip_account_trust_me_bro],
+            &[],
+            &[&marketplace],
+            &[],
+        ),
+        Err(TransactionError::InstructionError(
+            0,
+            InstructionError::Custom(escrow::EscrowError::InvalidTipAccount as u32)
+        ))
+    );
+
+    assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
 }
 
 pub struct TestSettleUnauthorized;
@@ -304,13 +387,9 @@ impl TestCase for TestSettleUnauthorized {
     fn run(context: &mut Context) {
         let amount = lamports(100_000_000);
         let settle = lamports(10_000_000);
-        // 2 signatures (user + marketplace) x 5_000 base fee: the vault
-        // reimburses exactly what the marketplace pays as tx fee payer.
-        let fee = lamports(10_000);
 
         let alice = context.initialized_account();
         let bob = context.initialized_account();
-        let marketplace = context.initialized_account();
 
         let (vault, bump) = vault_for(&alice, context.version);
 
@@ -329,17 +408,32 @@ impl TestCase for TestSettleUnauthorized {
         let tip = meta::TIP_ACCOUNTS[0].0;
 
         // bob tries to settle from alices account, how rude!
-        assert_eq!(
-            context.transact_with_additional_signers(
+        let result = match context.version {
+            Version::Anchor => context.transact(
                 context.version.id(),
                 &bob, // oh no
-                &marketplace,
-                &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
+                &[&LegacySettlePayment { amount: settle, slot: 0, nonce: 0 }],
                 &[vault, tip],
                 &[],
-                &[&marketplace],
-                &[],
             ),
+            Version::Pinocchio => {
+                let fee = lamports(10_000);
+                let marketplace = context.initialized_account();
+                context.transact_with_additional_signers(
+                    context.version.id(),
+                    &bob, // oh no
+                    &marketplace,
+                    &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
+                    &[vault, tip],
+                    &[],
+                    &[&marketplace],
+                    &[],
+                )
+            }
+        };
+
+        assert_eq!(
+            result,
             Err(TransactionError::InstructionError(
                 0,
                 InstructionError::Custom(if context.version == Version::Pinocchio {

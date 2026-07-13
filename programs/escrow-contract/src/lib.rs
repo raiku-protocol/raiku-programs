@@ -59,16 +59,13 @@ pub mod escrow_contract {
         Ok(())
     }
 
-    /// Settles payment: the vault pays `amount` to a tip-payment PDA and `fee`
-    /// to the marketplace signer (the tx fee payer that co-signs). The user
-    /// authorizes the spend; the marketplace reimburses its network fee via
-    /// `fee`, netting to zero.
+    /// Settles payment by transferring SOL from user's vault to a tip-payment PDA
+    /// User initiates the transaction - no marketplace authority required
     pub fn settle_payment(
         ctx: Context<SettlePayment>,
         _slot: u64,  // For transaction uniqueness
         _nonce: u64, // For transaction uniqueness
         amount: u64,
-        fee: u64,
     ) -> Result<()> {
         require!(amount > 0, ErrorCode::ZeroSettlement);
 
@@ -76,32 +73,26 @@ pub mod escrow_contract {
         let tip_account_key = ctx.accounts.tip_account.key();
         require!(is_valid_tip_payment_pda(&tip_account_key), ErrorCode::InvalidTipAccount);
 
-        // Transfer lamports by mutating the `lamports` fields directly: the vault
-        // is a PDA owned by this program, so a system-program transfer can't move
-        // its lamports. https://stackoverflow.com/a/73609513
+        // Transfer lamports from vault to tip account
+        // We can't make a transfer by calling the system program, because the PDA
+        // is owned by this escrow program. So instead we mutate the `lamports` fields.
+        // https://stackoverflow.com/a/73609513 I haven't seen anything more idiomatic
         let vault_account_info = ctx.accounts.user_vault.to_account_info();
         let tip_account_info = ctx.accounts.tip_account.to_account_info();
-        let marketplace_info = ctx.accounts.marketplace_signer.to_account_info();
 
         let vault_lamports = vault_account_info.lamports();
         let tip_lamports = tip_account_info.lamports();
-        let marketplace_lamports = marketplace_info.lamports();
 
-        // Debit the vault for the bid amount plus the reimbursed network fee.
-        let total = amount.checked_add(fee).ok_or(ErrorCode::Overflow)?;
         **vault_account_info.lamports.borrow_mut() =
-            vault_lamports.checked_sub(total).ok_or(ErrorCode::InsufficientBalance)?;
+            vault_lamports.checked_sub(amount).ok_or(ErrorCode::InsufficientBalance)?;
         **tip_account_info.lamports.borrow_mut() =
             tip_lamports.checked_add(amount).ok_or(ErrorCode::Overflow)?;
-        **marketplace_info.lamports.borrow_mut() =
-            marketplace_lamports.checked_add(fee).ok_or(ErrorCode::Overflow)?;
 
         msg!(
-            "Settled {} lamports to tip {} and {} fee to marketplace {}",
+            "Settled {} lamports from user {} to tip account {}",
             amount,
-            tip_account_key,
-            fee,
-            ctx.accounts.marketplace_signer.key()
+            ctx.accounts.user.key(),
+            tip_account_key
         );
         Ok(())
     }
@@ -199,11 +190,6 @@ pub struct SettlePayment<'info> {
     /// CHECK: Verified against derived tip-payment PDAs in instruction logic
     #[account(mut)]
     pub tip_account: UncheckedAccount<'info>,
-
-    /// Marketplace signer: the transaction fee payer that co-signs the
-    /// settlement and is reimbursed `fee` from the vault (nets to zero)
-    #[account(mut)]
-    pub marketplace_signer: Signer<'info>,
 }
 
 #[derive(Accounts)]

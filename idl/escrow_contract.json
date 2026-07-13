@@ -195,10 +195,8 @@
     {
       "name": "settle_payment",
       "docs": [
-        "Settles payment: the vault pays `amount` to a tip-payment PDA and `fee`",
-        "to the marketplace signer (the tx fee payer that co-signs). The user",
-        "authorizes the spend; the marketplace reimburses its network fee via",
-        "`fee`, netting to zero."
+        "Settles payment by transferring SOL from user's vault to a tip-payment PDA",
+        "User initiates the transaction - no marketplace authority required"
       ],
       "discriminator": [
         129,
@@ -254,15 +252,6 @@
             "Tip payment account - must be one of the 8 valid tip-payment PDAs"
           ],
           "writable": true
-        },
-        {
-          "name": "marketplace_signer",
-          "docs": [
-            "Marketplace signer: the transaction fee payer that co-signs the",
-            "settlement and is reimbursed `fee` from the vault (nets to zero)"
-          ],
-          "writable": true,
-          "signer": true
         }
       ],
       "args": [
@@ -276,10 +265,6 @@
         },
         {
           "name": "amount",
-          "type": "u64"
-        },
-        {
-          "name": "fee",
           "type": "u64"
         }
       ]
