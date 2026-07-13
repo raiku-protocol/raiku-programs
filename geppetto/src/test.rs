@@ -148,6 +148,64 @@ impl Context {
         }
     }
 
+    /// Transaction wrapper that supports additional signer accounts.
+    pub fn transact_with_additional_signers(
+        &mut self,
+        program_id: Address,
+        signer: &Keypair,
+        instructions: &[&dyn crate::SolanaInstruction],
+        accounts_rw: &[Address],
+        accounts_ro: &[Address],
+        additional_signers_rw: &[&Keypair],
+        additional_signers_ro: &[&Keypair],
+    ) -> Result<(), TransactionError> {
+        let mut accounts = Vec::with_capacity(
+            accounts_rw.len() +
+                accounts_ro.len() +
+                additional_signers_rw.len() +
+                additional_signers_ro.len() +
+                1,
+        );
+        accounts.push(AccountMeta::new(signer.pubkey(), true));
+        accounts.extend(accounts_rw.iter().map(|adr| AccountMeta::new(*adr, false)));
+        accounts.extend(accounts_ro.iter().map(|adr| AccountMeta::new_readonly(*adr, false)));
+        accounts.extend(additional_signers_rw.iter().map(|kp| AccountMeta::new(kp.pubkey(), true)));
+        accounts.extend(
+            additional_signers_ro.iter().map(|kp| AccountMeta::new_readonly(kp.pubkey(), true)),
+        );
+
+        let mut sol_instructions = Vec::with_capacity(instructions.len());
+        for i in instructions {
+            sol_instructions.push(i.as_instruction(program_id, accounts.clone()));
+        }
+
+        let mut signers =
+            Vec::with_capacity(1 + additional_signers_rw.len() + additional_signers_ro.len());
+        signers.push(signer);
+        signers.extend(additional_signers_rw.iter().copied());
+        signers.extend(additional_signers_ro.iter().copied());
+
+        let tx = Transaction::new_signed_with_payer(
+            &sol_instructions,
+            Some(&signer.pubkey()),
+            &signers,
+            self.svm.latest_blockhash(),
+        );
+
+        match self.svm.send_transaction(tx) {
+            Ok(meta) => {
+                self.cus_total += meta.compute_units_consumed;
+                self.svm.expire_blockhash();
+                Ok(())
+            }
+            Err(e) => {
+                self.cus_total += e.meta.compute_units_consumed;
+                self.svm.expire_blockhash();
+                Err(e.err)
+            }
+        }
+    }
+
     pub fn report(&self) {
         println!("{} {:?} - {} cus", self.label, self.version, self.cus_total)
     }

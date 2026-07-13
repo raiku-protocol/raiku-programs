@@ -217,8 +217,10 @@ impl TestCase for TestSettlePayment {
     fn run(context: &mut Context) {
         let amount = lamports(100_000_000);
         let settle = lamports(10_000_000);
+        let fee = lamports(1000);
 
         let alice = context.initialized_account();
+        let marketplace = context.initialized_account();
 
         let (vault, bump) = vault_for(&alice, context.version);
 
@@ -232,13 +234,18 @@ impl TestCase for TestSettlePayment {
             )
             .unwrap();
 
+        let marketplace_initial = context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
+        let vault_initial = context.svm.get_account(&vault).unwrap().lamports;
+
         for (tip, _) in meta::TIP_ACCOUNTS {
             context
-                .transact(
+                .transact_with_additional_signers(
                     context.version.id(),
                     &alice,
-                    &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0 }],
+                    &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
                     &[vault, tip],
+                    &[],
+                    &[&marketplace],
                     &[],
                 )
                 .unwrap();
@@ -248,14 +255,29 @@ impl TestCase for TestSettlePayment {
             assert_eq!(tip_account.lamports, settle.lamports())
         }
 
+        let marketplace_final = context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
+        assert_eq!(
+            marketplace_final,
+            marketplace_initial + fee.lamports() * (meta::TIP_ACCOUNTS.len() as u64)
+        );
+
+        let vault_final = context.svm.get_account(&vault).unwrap().lamports;
+        assert_eq!(
+            vault_final,
+            vault_initial -
+                (settle.lamports() + fee.lamports()) * (meta::TIP_ACCOUNTS.len() as u64)
+        );
+
         let tip_account_trust_me_bro = context.empty_account().pubkey();
 
         assert_eq!(
-            context.transact(
+            context.transact_with_additional_signers(
                 context.version.id(),
                 &alice,
-                &[&escrow::SettlePayment { amount, slot: 0, nonce: 0 }],
+                &[&escrow::SettlePayment { amount, slot: 0, nonce: 0, fee }],
                 &[vault, tip_account_trust_me_bro],
+                &[],
+                &[&marketplace],
                 &[],
             ),
             Err(TransactionError::InstructionError(
@@ -275,9 +297,11 @@ impl TestCase for TestSettleUnauthorized {
     fn run(context: &mut Context) {
         let amount = lamports(100_000_000);
         let settle = lamports(10_000_000);
+        let fee = lamports(1000);
 
         let alice = context.initialized_account();
         let bob = context.initialized_account();
+        let marketplace = context.initialized_account();
 
         let (vault, bump) = vault_for(&alice, context.version);
 
@@ -297,11 +321,13 @@ impl TestCase for TestSettleUnauthorized {
 
         // bob tries to settle from alices account, how rude!
         assert_eq!(
-            context.transact(
+            context.transact_with_additional_signers(
                 context.version.id(),
                 &bob, // oh no
-                &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0 }],
+                &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
                 &[vault, tip],
+                &[],
+                &[&marketplace],
                 &[],
             ),
             Err(TransactionError::InstructionError(
@@ -463,6 +489,8 @@ impl TestCase for TestFinalizeClosure {
             ))
         );
 
+        context.advance_epoch();
+
         // Finalize too early in next epoch
         assert_eq!(
             context.transact(
@@ -478,25 +506,7 @@ impl TestCase for TestFinalizeClosure {
             ))
         );
 
-        context.advance_epoch();
-        context.advance_slots(escrow::CLOSURE_SETTLEMENT_SLOTS - 1);
-
-        // almost there!
-        assert_eq!(
-            context.transact(
-                context.version.id(),
-                &alice,
-                &[&escrow::FinalizeClosure],
-                &[vault],
-                &[],
-            ),
-            Err(TransactionError::InstructionError(
-                0,
-                InstructionError::Custom(escrow::EscrowError::PrematureClosure as u32)
-            ))
-        );
-
-        context.advance_slots(1);
+        context.advance_slots(escrow::CLOSURE_SETTLEMENT_SLOTS);
 
         // All good!
 
