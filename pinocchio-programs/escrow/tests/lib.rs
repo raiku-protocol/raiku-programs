@@ -217,7 +217,9 @@ impl TestCase for TestSettlePayment {
     fn run(context: &mut Context) {
         let amount = lamports(100_000_000);
         let settle = lamports(10_000_000);
-        let fee = lamports(1000);
+        // 2 signatures (user + marketplace) x 5_000 base fee: the vault
+        // reimburses exactly what the marketplace pays as tx fee payer.
+        let fee = lamports(10_000);
 
         let alice = context.initialized_account();
         let marketplace = context.initialized_account();
@@ -234,6 +236,7 @@ impl TestCase for TestSettlePayment {
             )
             .unwrap();
 
+        let alice_initial = context.svm.get_account(&alice.pubkey()).unwrap().lamports;
         let marketplace_initial = context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
         let vault_initial = context.svm.get_account(&vault).unwrap().lamports;
 
@@ -242,6 +245,7 @@ impl TestCase for TestSettlePayment {
                 .transact_with_additional_signers(
                     context.version.id(),
                     &alice,
+                    &marketplace,
                     &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
                     &[vault, tip],
                     &[],
@@ -255,11 +259,13 @@ impl TestCase for TestSettlePayment {
             assert_eq!(tip_account.lamports, settle.lamports())
         }
 
+        // The bidder's wallet is never debited: the marketplace pays the tx
+        // fee and the vault reimburses it, so the marketplace nets zero.
+        let alice_final = context.svm.get_account(&alice.pubkey()).unwrap().lamports;
+        assert_eq!(alice_final, alice_initial);
+
         let marketplace_final = context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
-        assert_eq!(
-            marketplace_final,
-            marketplace_initial + fee.lamports() * (meta::TIP_ACCOUNTS.len() as u64)
-        );
+        assert_eq!(marketplace_final, marketplace_initial);
 
         let vault_final = context.svm.get_account(&vault).unwrap().lamports;
         assert_eq!(
@@ -274,6 +280,7 @@ impl TestCase for TestSettlePayment {
             context.transact_with_additional_signers(
                 context.version.id(),
                 &alice,
+                &marketplace,
                 &[&escrow::SettlePayment { amount, slot: 0, nonce: 0, fee }],
                 &[vault, tip_account_trust_me_bro],
                 &[],
@@ -297,7 +304,9 @@ impl TestCase for TestSettleUnauthorized {
     fn run(context: &mut Context) {
         let amount = lamports(100_000_000);
         let settle = lamports(10_000_000);
-        let fee = lamports(1000);
+        // 2 signatures (user + marketplace) x 5_000 base fee: the vault
+        // reimburses exactly what the marketplace pays as tx fee payer.
+        let fee = lamports(10_000);
 
         let alice = context.initialized_account();
         let bob = context.initialized_account();
@@ -324,6 +333,7 @@ impl TestCase for TestSettleUnauthorized {
             context.transact_with_additional_signers(
                 context.version.id(),
                 &bob, // oh no
+                &marketplace,
                 &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
                 &[vault, tip],
                 &[],

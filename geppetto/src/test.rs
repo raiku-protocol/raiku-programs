@@ -149,10 +149,14 @@ impl Context {
     }
 
     /// Transaction wrapper that supports additional signer accounts.
+    ///
+    /// `payer` is the transaction fee payer and must be either `signer` or one
+    /// of the additional signers.
     pub fn transact_with_additional_signers(
         &mut self,
         program_id: Address,
         signer: &Keypair,
+        payer: &Keypair,
         instructions: &[&dyn crate::SolanaInstruction],
         accounts_rw: &[Address],
         accounts_ro: &[Address],
@@ -187,7 +191,7 @@ impl Context {
 
         let tx = Transaction::new_signed_with_payer(
             &sol_instructions,
-            Some(&signer.pubkey()),
+            Some(&payer.pubkey()),
             &signers,
             self.svm.latest_blockhash(),
         );
