@@ -31,6 +31,7 @@ impl TestCase for TestDeposit {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -65,7 +66,8 @@ impl TestCase for TestDepositUnauthorized {
 
         let res = context.transact(
             context.version.id(),
-            &bob, // oh no
+            &bob,
+            &[&bob], // oh no
             &[&escrow::Deposit { amount, bump: bump as u64 }],
             &[vault],
             &[solana_system_program::id()],
@@ -111,6 +113,7 @@ impl TestCase for TestDepositPrefunded {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -133,6 +136,7 @@ impl TestCase for TestTopUp {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -143,6 +147,7 @@ impl TestCase for TestTopUp {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -182,6 +187,7 @@ impl TestCase for TestTopUpUnauthorized {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -194,6 +200,7 @@ impl TestCase for TestTopUpUnauthorized {
             context.transact(
                 context.version.id(),
                 &bob,
+                &[&bob],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -207,6 +214,31 @@ impl TestCase for TestTopUpUnauthorized {
                 })
             ))
         )
+    }
+}
+
+/// The v2 (Anchor) `settle_payment` wire shape: no fee, no marketplace
+/// signer. The deployed v2 program keeps this layout; only the v3
+/// (pinocchio) program supports the paymaster shape.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Zeroable, bytemuck::Pod)]
+struct LegacySettlePayment {
+    slot: u64,
+    nonce: u64,
+    amount: raiku_types::currency::Lamports,
+}
+
+impl geppetto::Instruction for LegacySettlePayment {
+    fn discriminator(&self) -> [u8; 8] {
+        meta::escrow_contract::instructions::settle_payment::DISCRIMINATOR
+    }
+
+    fn invoke(
+        self,
+        _program_id: &Address,
+        _accounts: &mut [pinocchio::AccountView],
+    ) -> pinocchio::ProgramResult {
+        unreachable!("client-side test builder only")
     }
 }
 
@@ -226,45 +258,152 @@ impl TestCase for TestSettlePayment {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
             )
             .unwrap();
 
-        for (tip, _) in meta::TIP_ACCOUNTS {
-            context
-                .transact(
-                    context.version.id(),
-                    &alice,
-                    &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0 }],
-                    &[vault, tip],
-                    &[],
-                )
-                .unwrap();
+        match context.version {
+            // v2: the user is sole signer and fee payer, 3 accounts, 24-byte data.
+            Version::Anchor => {
+                for (tip, _) in meta::TIP_ACCOUNTS {
+                    context
+                        .transact(
+                            context.version.id(),
+                            &alice,
+                            &[&alice],
+                            &[&LegacySettlePayment { amount: settle, slot: 0, nonce: 0 }],
+                            &[vault, tip],
+                            &[],
+                        )
+                        .unwrap();
 
-            let tip_account = context.svm.get_account(&tip).unwrap();
+                    let tip_account = context.svm.get_account(&tip).unwrap();
 
-            assert_eq!(tip_account.lamports, settle.lamports())
+                    assert_eq!(tip_account.lamports, settle.lamports())
+                }
+
+                let tip_account_trust_me_bro = context.empty_account().pubkey();
+
+                assert_eq!(
+                    context.transact(
+                        context.version.id(),
+                        &alice,
+                        &[&alice],
+                        &[&LegacySettlePayment { amount, slot: 0, nonce: 0 }],
+                        &[vault, tip_account_trust_me_bro],
+                        &[],
+                    ),
+                    Err(TransactionError::InstructionError(
+                        0,
+                        InstructionError::Custom(escrow::EscrowError::InvalidTipAccount as u32)
+                    ))
+                );
+
+                assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
+            }
+            // v3: the marketplace co-signs as fee payer and is reimbursed from the vault.
+            Version::Pinocchio => {
+                // 2 signatures (user + marketplace) x 5_000 base fee: the vault
+                // reimburses exactly what the marketplace pays as tx fee payer.
+                let fee = lamports(10_000);
+
+                let marketplace = context.initialized_account();
+
+                let alice_initial = context.svm.get_account(&alice.pubkey()).unwrap().lamports;
+                let marketplace_initial =
+                    context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
+                let vault_initial = context.svm.get_account(&vault).unwrap().lamports;
+
+                for (tip, _) in meta::TIP_ACCOUNTS {
+                    context
+                        .transact(
+                            context.version.id(),
+                            &marketplace,
+                            &[&alice, &marketplace],
+                            &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
+                            &[vault, tip],
+                            &[],
+                        )
+                        .unwrap();
+
+                    let tip_account = context.svm.get_account(&tip).unwrap();
+
+                    assert_eq!(tip_account.lamports, settle.lamports())
+                }
+
+                // The bidder's wallet is never debited: the marketplace pays the tx
+                // fee and the vault reimburses it, so the marketplace nets zero.
+                let alice_final = context.svm.get_account(&alice.pubkey()).unwrap().lamports;
+                assert_eq!(alice_final, alice_initial);
+
+                let marketplace_final =
+                    context.svm.get_account(&marketplace.pubkey()).unwrap().lamports;
+                assert_eq!(marketplace_final, marketplace_initial);
+
+                let vault_final = context.svm.get_account(&vault).unwrap().lamports;
+                assert_eq!(
+                    vault_final,
+                    vault_initial -
+                        (settle.lamports() + fee.lamports()) * (meta::TIP_ACCOUNTS.len() as u64)
+                );
+
+                let tip_account_trust_me_bro = context.empty_account().pubkey();
+
+                assert_eq!(
+                    context.transact(
+                        context.version.id(),
+                        &marketplace,
+                        &[&alice, &marketplace],
+                        &[&escrow::SettlePayment { amount, slot: 0, nonce: 0, fee }],
+                        &[vault, tip_account_trust_me_bro],
+                        &[],
+                    ),
+                    Err(TransactionError::InstructionError(
+                        0,
+                        InstructionError::Custom(escrow::EscrowError::InvalidTipAccount as u32)
+                    ))
+                );
+
+                assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
+
+                let tip = meta::TIP_ACCOUNTS[0].0;
+
+                // legacy 3-account shape is rejected
+                assert_eq!(
+                    context.transact(
+                        context.version.id(),
+                        &alice,
+                        &[&alice],
+                        &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
+                        &[vault, tip],
+                        &[],
+                    ),
+                    Err(TransactionError::InstructionError(
+                        0,
+                        InstructionError::NotEnoughAccountKeys
+                    ))
+                );
+
+                // marketplace present but not signing
+                assert_eq!(
+                    context.transact(
+                        context.version.id(),
+                        &alice,
+                        &[&alice],
+                        &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
+                        &[vault, tip, marketplace.pubkey()],
+                        &[],
+                    ),
+                    Err(TransactionError::InstructionError(
+                        0,
+                        InstructionError::MissingRequiredSignature
+                    ))
+                );
+            }
         }
-
-        let tip_account_trust_me_bro = context.empty_account().pubkey();
-
-        assert_eq!(
-            context.transact(
-                context.version.id(),
-                &alice,
-                &[&escrow::SettlePayment { amount, slot: 0, nonce: 0 }],
-                &[vault, tip_account_trust_me_bro],
-                &[],
-            ),
-            Err(TransactionError::InstructionError(
-                0,
-                InstructionError::Custom(escrow::EscrowError::InvalidTipAccount as u32)
-            ))
-        );
-
-        assert!(context.svm.get_account(&tip_account_trust_me_bro).is_none());
     }
 }
 
@@ -287,6 +426,7 @@ impl TestCase for TestSettleUnauthorized {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -296,14 +436,31 @@ impl TestCase for TestSettleUnauthorized {
         let tip = meta::TIP_ACCOUNTS[0].0;
 
         // bob tries to settle from alices account, how rude!
-        assert_eq!(
-            context.transact(
+        let result = match context.version {
+            Version::Anchor => context.transact(
                 context.version.id(),
-                &bob, // oh no
-                &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0 }],
+                &bob,
+                &[&bob], // oh no
+                &[&LegacySettlePayment { amount: settle, slot: 0, nonce: 0 }],
                 &[vault, tip],
                 &[],
             ),
+            Version::Pinocchio => {
+                let fee = lamports(10_000);
+                let marketplace = context.initialized_account();
+                context.transact(
+                    context.version.id(),
+                    &marketplace,
+                    &[&bob, &marketplace], // oh no
+                    &[&escrow::SettlePayment { amount: settle, slot: 0, nonce: 0, fee }],
+                    &[vault, tip],
+                    &[],
+                )
+            }
+        };
+
+        assert_eq!(
+            result,
             Err(TransactionError::InstructionError(
                 0,
                 InstructionError::Custom(if context.version == Version::Pinocchio {
@@ -331,6 +488,7 @@ impl TestCase for TestInitiateClosure {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -347,7 +505,14 @@ impl TestCase for TestInitiateClosure {
         }
 
         context
-            .transact(context.version.id(), &alice, &[&escrow::InitiateClosure], &[vault], &[])
+            .transact(
+                context.version.id(),
+                &alice,
+                &[&alice],
+                &[&escrow::InitiateClosure],
+                &[vault],
+                &[],
+            )
             .unwrap();
 
         {
@@ -380,6 +545,7 @@ impl TestCase for TestInitiateClosureUnauthorized {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -390,6 +556,7 @@ impl TestCase for TestInitiateClosureUnauthorized {
             context.transact(
                 context.version.id(),
                 &bob,
+                &[&bob],
                 &[&escrow::InitiateClosure],
                 &[vault],
                 &[],
@@ -422,6 +589,7 @@ impl TestCase for TestFinalizeClosure {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -433,6 +601,7 @@ impl TestCase for TestFinalizeClosure {
             context.transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::FinalizeClosure],
                 &[vault],
                 &[],
@@ -445,7 +614,14 @@ impl TestCase for TestFinalizeClosure {
 
         // Initiate closure
         context
-            .transact(context.version.id(), &alice, &[&escrow::InitiateClosure], &[vault], &[])
+            .transact(
+                context.version.id(),
+                &alice,
+                &[&alice],
+                &[&escrow::InitiateClosure],
+                &[vault],
+                &[],
+            )
             .unwrap();
 
         // Finalize without waiting
@@ -453,6 +629,7 @@ impl TestCase for TestFinalizeClosure {
             context.transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::FinalizeClosure],
                 &[vault],
                 &[],
@@ -468,6 +645,7 @@ impl TestCase for TestFinalizeClosure {
             context.transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::FinalizeClosure],
                 &[vault],
                 &[],
@@ -486,6 +664,7 @@ impl TestCase for TestFinalizeClosure {
             context.transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::FinalizeClosure],
                 &[vault],
                 &[],
@@ -501,7 +680,14 @@ impl TestCase for TestFinalizeClosure {
         // All good!
 
         context
-            .transact(context.version.id(), &alice, &[&escrow::FinalizeClosure], &[vault], &[])
+            .transact(
+                context.version.id(),
+                &alice,
+                &[&alice],
+                &[&escrow::FinalizeClosure],
+                &[vault],
+                &[],
+            )
             .unwrap();
 
         {
@@ -533,6 +719,7 @@ impl TestCase for TestFinalizeClosureUnauthorized {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -547,7 +734,8 @@ impl TestCase for TestFinalizeClosureUnauthorized {
         assert_eq!(
             context.transact(
                 context.version.id(),
-                &bob, // oh no
+                &bob,
+                &[&bob], // oh no
                 &[&escrow::FinalizeClosure],
                 &[vault],
                 &[],
@@ -580,6 +768,7 @@ impl TestCase for TestCancelClosure {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -591,6 +780,7 @@ impl TestCase for TestCancelClosure {
             context.transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::FinalizeClosure],
                 &[vault],
                 &[],
@@ -603,7 +793,14 @@ impl TestCase for TestCancelClosure {
 
         // Initiate closure
         context
-            .transact(context.version.id(), &alice, &[&escrow::InitiateClosure], &[vault], &[])
+            .transact(
+                context.version.id(),
+                &alice,
+                &[&alice],
+                &[&escrow::InitiateClosure],
+                &[vault],
+                &[],
+            )
             .unwrap();
 
         // re-deposit
@@ -611,6 +808,7 @@ impl TestCase for TestCancelClosure {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -626,6 +824,7 @@ impl TestCase for TestCancelClosure {
             context.transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::FinalizeClosure],
                 &[vault],
                 &[],
@@ -653,6 +852,7 @@ impl TestCase for TestFinalizeClosureLater {
             .transact(
                 context.version.id(),
                 &alice,
+                &[&alice],
                 &[&escrow::Deposit { amount, bump: bump as u64 }],
                 &[vault],
                 &[solana_system_program::id()],
@@ -661,7 +861,14 @@ impl TestCase for TestFinalizeClosureLater {
 
         // Initiate closure
         context
-            .transact(context.version.id(), &alice, &[&escrow::InitiateClosure], &[vault], &[])
+            .transact(
+                context.version.id(),
+                &alice,
+                &[&alice],
+                &[&escrow::InitiateClosure],
+                &[vault],
+                &[],
+            )
             .unwrap();
 
         // advance epoch twice
@@ -670,7 +877,14 @@ impl TestCase for TestFinalizeClosureLater {
 
         // should succeed even before slot limit
         context
-            .transact(context.version.id(), &alice, &[&escrow::FinalizeClosure], &[vault], &[])
+            .transact(
+                context.version.id(),
+                &alice,
+                &[&alice],
+                &[&escrow::FinalizeClosure],
+                &[vault],
+                &[],
+            )
             .unwrap();
     }
 }

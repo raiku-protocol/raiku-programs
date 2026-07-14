@@ -122,6 +122,7 @@ pub struct SettlePayment {
     pub slot: u64,
     pub nonce: u64,
     pub amount: Lamports,
+    pub fee: Lamports,
 }
 
 impl Instruction for SettlePayment {
@@ -130,7 +131,7 @@ impl Instruction for SettlePayment {
     }
 
     fn invoke(self: Self, program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
-        let [user, vault, tip_account] = accounts else {
+        let [user, vault, tip_account, marketplace_signer] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
         if !is_valid_tip_payment_pda(tip_account.address()) {
@@ -145,10 +146,18 @@ impl Instruction for SettlePayment {
         if !user.is_signer() {
             return Err(ProgramError::MissingRequiredSignature);
         }
+        // Recipient identity is not enforced on-chain: the fee is reimbursed
+        // from the signing user's own vault, so the co-signature only proves
+        // the recipient consented to act as fee payer.
+        if !marketplace_signer.is_signer() {
+            return Err(ProgramError::MissingRequiredSignature);
+        }
 
+        // Debit the vault for the bid amount plus the reimbursed network fee.
         let new_vault_balance = vault
             .lamports()
             .checked_sub(self.amount.lamports())
+            .and_then(|balance| balance.checked_sub(self.fee.lamports()))
             .ok_or(ProgramError::InsufficientFunds)?;
 
         // The account balance must be either zero or at least minimum balance for rent
@@ -163,6 +172,7 @@ impl Instruction for SettlePayment {
 
         vault.set_lamports(new_vault_balance);
         tip_account.set_lamports(tip_account.lamports() + self.amount.lamports());
+        marketplace_signer.set_lamports(marketplace_signer.lamports() + self.fee.lamports());
 
         Ok(())
     }
