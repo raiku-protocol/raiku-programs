@@ -73,4 +73,4 @@ jobs:
         run: ./scripts/deploy.sh tip-distribution
       - name: Deploy escrow v3 to private devnet
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: ./scripts/deploy-escrow-v3.sh
+        run: ./scripts/deploy.sh escrow-v3
