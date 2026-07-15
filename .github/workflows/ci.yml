@@ -9,6 +9,7 @@ env:
   CARGO_NET_GIT_FETCH_WITH_CLI: true
   RAIKU_MINT_KEYPAIR: ${{ secrets.RAIKU_MINT_KEYPAIR }}
   RAIKU_ESCROW_CONTRACT_KEYPAIR: ${{ secrets.RAIKU_ESCROW_CONTRACT_KEYPAIR }}
+  RAIKU_ESCROW_V3_KEYPAIR: ${{ secrets.RAIKU_ESCROW_V3_KEYPAIR }}
   RAIKU_TIP_PAYMENT_KEYPAIR: ${{ secrets.RAIKU_TIP_PAYMENT_KEYPAIR }}
   RAIKU_TIP_DISTRIBUTION_KEYPAIR: ${{ secrets.RAIKU_TIP_DISTRIBUTION_KEYPAIR }}
   RAIKU_DEPLOY_PAYER: ${{ secrets.RAIKU_DEPLOY_PAYER }}
@@ -44,6 +45,7 @@ jobs:
         run: |
           mkdir -p target/deploy
           echo "$RAIKU_ESCROW_CONTRACT_KEYPAIR" > target/deploy/escrow_contract-keypair.json
+          echo "$RAIKU_ESCROW_V3_KEYPAIR" > target/deploy/escrow-keypair.json
           echo "$RAIKU_TIP_PAYMENT_KEYPAIR" > target/deploy/tip_payment-keypair.json
           echo "$RAIKU_TIP_DISTRIBUTION_KEYPAIR" > target/deploy/tip_distribution-keypair.json
       - name: Build Anchor
@@ -69,3 +71,6 @@ jobs:
       - name: Deploy tip-distribution to private devnet
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: ./scripts/deploy.sh tip-distribution
+      - name: Deploy escrow v3 to private devnet
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: ./scripts/deploy-escrow-v3.sh
