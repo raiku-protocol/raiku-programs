@@ -13,6 +13,11 @@ fi
 PROGRAM_NAME="$1"
 # Convert program-name to program_name for file paths
 PROGRAM_FILE_NAME="${PROGRAM_NAME//-/_}"
+# The Pinocchio escrow lives outside the Anchor workspace; its build artifacts
+# are named after the crate's lib name.
+if [ "$PROGRAM_NAME" = "escrow-v3" ]; then
+  PROGRAM_FILE_NAME="escrow"
+fi
 
 # Check required environment variables
 if [ -z "$RAIKU_DEPLOY_PAYER" ]; then
@@ -38,13 +43,22 @@ fi
 # Write payer keypair to temporary location
 echo "$RAIKU_DEPLOY_PAYER" > /tmp/payer-keypair.json
 
-# Deploy using anchor deploy with explicit parameters
-anchor deploy \
-  --program-name "$PROGRAM_NAME" \
-  --program-keypair "$KEYPAIR_PATH" \
-  --provider.cluster "$RAIKU_RPC_URL" \
-  --provider.wallet /tmp/payer-keypair.json \
-  --no-idl -- --use-rpc
+if [ "$PROGRAM_NAME" = "escrow-v3" ]; then
+  # Not an Anchor program: deploy the cargo-build-sbf artifact directly.
+  solana program deploy "target/deploy/${PROGRAM_FILE_NAME}.so" \
+    --program-id "$KEYPAIR_PATH" \
+    --url "$RAIKU_RPC_URL" \
+    --keypair /tmp/payer-keypair.json \
+    --use-rpc
+else
+  # Deploy using anchor deploy with explicit parameters
+  anchor deploy \
+    --program-name "$PROGRAM_NAME" \
+    --program-keypair "$KEYPAIR_PATH" \
+    --provider.cluster "$RAIKU_RPC_URL" \
+    --provider.wallet /tmp/payer-keypair.json \
+    --no-idl -- --use-rpc
+fi
 
 # Clean up temporary payer keypair
 rm -f /tmp/payer-keypair.json
