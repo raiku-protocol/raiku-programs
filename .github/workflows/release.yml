@@ -41,12 +41,17 @@ jobs:
           echo "$RAIKU_TIP_DISTRIBUTION_KEYPAIR" > target/deploy/tip_distribution-keypair.json
       - name: Build
         run: anchor build
+      - name: Build Pinocchio
+        run: ./scripts/build-pinocchio.sh
+      - name: Rename escrow v3 artifact
+        run: cp target/deploy/escrow.so target/deploy/escrow_v3.so
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
             target/deploy/escrow_contract.so
+            target/deploy/escrow_v3.so
             target/deploy/tip_payment.so
             target/deploy/tip_distribution.so
             idl/escrow_contract.json
