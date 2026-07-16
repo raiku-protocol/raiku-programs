@@ -1,9 +1,9 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, bkrstrt/sft-2605-deploy-cli-41]
   pull_request:
-    branches: [main]
+    branches: [main, bkrstrt/sft-2605-deploy-cli-41]
 env:
   CARGO_TERM_COLOR: always
   CARGO_NET_GIT_FETCH_WITH_CLI: true
@@ -66,19 +66,19 @@ jobs:
       # ExtendProgramChecked (removed in the 4.x loader), which devnet's
       # genesis-activated feature account tricks it into choosing.
       - name: Install Agave 4.1 CLI for deploys
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: |
           curl -sSfL https://release.anza.xyz/v4.1.0/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar xj -C /opt
           echo "/opt/solana-release/bin" >> "$GITHUB_PATH"
       - name: Deploy escrow-contract to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: ./scripts/deploy.sh escrow-contract
       - name: Deploy tip-payment to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: ./scripts/deploy.sh tip-payment
       - name: Deploy tip-distribution to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: ./scripts/deploy.sh tip-distribution
       - name: Deploy escrow v3 to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: ./scripts/deploy.sh escrow-v3
