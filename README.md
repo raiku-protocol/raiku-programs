@@ -41,6 +41,7 @@ yarn lint             # Check TypeScript formatting
 | Program            | Address                                        | Description                                     |
 |--------------------|------------------------------------------------|-------------------------------------------------|
 | `escrow-contract`  | `ZXg7U1Jp2SQ4NEdzAW3F678CNjbkeS71GyVj6TesmJY`  | Manages SOL escrow deposits for the marketplace |
+| `escrow-v3`        | `escWviLuqJ13okD1zzWe4GZ4eywBQE4PoGcCpjkPnuF`  | Pinocchio rewrite of the escrow contract        |
 | `tip-distribution` | `ACtcK99427U2aqQN8LqJx286fHoTX3kTM6VxFogw2qew` | Tip distribution for validators and stakers     |
 | `tip-payment`      | `2gwwdVTvEgXBnLKU8Dytb1aHiZ5AdJASUoeD2LLThBbX` | Tip payments for intra-slot                     |
 
