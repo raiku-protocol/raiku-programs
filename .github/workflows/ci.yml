@@ -62,6 +62,14 @@ jobs:
         run: ./scripts/validate-idl.sh tip-payment
       - name: Validate
         run: ./scripts/validate-idl.sh tip-distribution
+      # Deploys use a CLI matching the cluster: the image's 3.x CLI still emits
+      # ExtendProgramChecked (removed in the 4.x loader), which devnet's
+      # genesis-activated feature account tricks it into choosing.
+      - name: Install Agave 4.1 CLI for deploys
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          curl -sSfL https://release.anza.xyz/v4.1.0/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar xj -C /opt
+          echo "/opt/solana-release/bin" >> "$GITHUB_PATH"
       - name: Deploy escrow-contract to private devnet
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: ./scripts/deploy.sh escrow-contract
