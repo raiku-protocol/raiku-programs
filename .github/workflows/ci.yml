@@ -70,15 +70,15 @@ jobs:
         run: |
           curl -sSfL https://release.anza.xyz/v4.1.0/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar xj -C /opt
           echo "/opt/solana-release/bin" >> "$GITHUB_PATH"
-      - name: Deploy escrow-contract to private devnet
+      # Devnet (2026-07-29 regenesis, agave 4.1 feature set) only accepts SBPF v3
+      # program deploys. Test artifacts stay v0; rebuild just before deploying.
+      # The Anchor deploys (escrow-contract, tip-payment, tip-distribution) are
+      # removed until they build as v3 too — the genesis-baked binaries are
+      # source-identical to main, and a v0 deploy attempt fails on-chain while
+      # stranding the buffer rent.
+      - name: Rebuild Pinocchio escrow as SBPF v3 for deploy
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: ./scripts/deploy.sh escrow-contract
-      - name: Deploy tip-payment to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: ./scripts/deploy.sh tip-payment
-      - name: Deploy tip-distribution to private devnet
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: ./scripts/deploy.sh tip-distribution
+        run: ./scripts/build-pinocchio.sh --arch v3 --tools-version v1.53
       - name: Deploy escrow v3 to private devnet
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: ./scripts/deploy.sh escrow-v3
